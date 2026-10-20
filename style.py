@@ -63,6 +63,46 @@ DEFAULT_THEMES = {
     }
 }
 
+# --- Theme field labels: friendly names (and short hints) for the theme editor, so a non-technical user edits "Accent colour", not "accent". Unknown keys fall back to the raw name. ---
+THEME_LABELS = {
+    "name": ("Theme name", ""),
+    "accent": ("Accent colour", "highlights, links, active items"),
+    "accent_glow": ("Accent glow", "soft halo around accents"),
+    "accent_dim": ("Accent background", "faint accent fill behind buttons"),
+    "bg": ("Page background", ""),
+    "bg_panel": ("Panel background", "toolbars and side panels"),
+    "surface": ("Surface", "cards and editors"),
+    "glass": ("Glass panels", "translucent overlays"),
+    "border": ("Border colour", ""),
+    "text": ("Text colour", ""),
+    "text_muted": ("Muted text", "hints and secondary labels"),
+    "font_family": ("Font", ""),
+    "font_size": ("Base text size", "the whole UI scales from this"),
+    "radius": ("Corner rounding", "0 = square, larger = rounder"),
+    "blur": ("Panel blur", "frosted-glass strength"),
+    "icon_size": ("Icon size", ""),
+    "recall_button_size": ("Expand button size", "the round arrow that re-opens a closed toolbar - raise it to make it easier to hit"),
+    "recall_button_pos": ("Expand button spacing", "gap from the screen edge"),
+    "bg_image": ("Background image", "URL, or blank for none"),
+    "glass_box_shadow": ("Panel shadow", ""),
+}
+# The handful most people actually change, pinned to the top of the editor in this order; everything else follows alphabetically.
+THEME_COMMON = ["name", "accent", "bg", "bg_panel", "text", "text_muted", "font_size", "radius", "recall_button_size", "icon_size"]
+
+def _color_hex(v) -> str:
+    """A #rrggbb for a native colour picker from #hex, rgb() or rgba(); #000000 when it is not a colour."""
+    v = str(v).strip()
+    if v.startswith("#"): return (v + "000000")[:7]
+    mm = re.match(r"rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)", v)
+    return ("#%02x%02x%02x" % tuple(int(x) for x in mm.groups())) if mm else "#000000"
+def _is_color(v) -> bool: return str(v).strip().startswith(("#", "rgb"))
+
+def theme_label(key: str) -> tuple: return THEME_LABELS.get(key, (key.replace("_", " ").capitalize(), ""))
+def theme_field_order(d: dict) -> list:
+    """Keys of a theme dict with the common ones first (in THEME_COMMON order), the rest alphabetical - for a friendlier editor without changing what is stored."""
+    rest = sorted(k for k in d if k not in THEME_COMMON)
+    return [k for k in THEME_COMMON if k in d] + rest
+
 STYLE_GROUPS = {"ui-btn-default": "background: var(--accent_dim); color: var(--accent); border: var(--border-thick) solid var(--accent); padding: 0.6rem 1.2rem; border-radius: var(--radius); cursor: pointer; font-weight: 600; ",
                 "ui-btn-danger": "background: rgba(255,0,0,0.1); color: /#ff5f5f; border: var(--border-thick) solid /#ff5f5f;"}
 
@@ -497,21 +537,24 @@ class UI:
         for candidate in ("frontend/templates/base.html", "templates/base.html", "base.html"):
             try: system_vars = set(re.findall(r"--([a-zA-Z0-9_-]+)[:)]", open(candidate).read())); break
             except OSError: pass
+        pid = f"tp{abs(hash(save_url))%0xFFFFFF:06x}"
         rows_html = ""
-        for key, value in sorted(current.items()):
+        for key in theme_field_order(current):
+            value = current[key]
             is_system = key in system_vars
+            label, hint = theme_label(key)
             badge = f'<span style="font-size:0.6rem;color:{"var(--accent)" if is_system else "var(--text_muted)"};opacity:0.8;">{"sys" if is_system else "custom"}</span>'
-            input_type = "color" if str(value).startswith("#") else "text"
-            color_style = "width:38px;height:30px;padding:2px;cursor:pointer;border-radius:4px;" if input_type == "color" else "display:none;"
+            hint_html = f'<span style="font-size:0.6rem;color:var(--text_muted);line-height:1.2;">{UI.escape(hint)}</span>' if hint else ""
+            is_color = _is_color(value)
+            color_style = "width:38px;height:30px;padding:2px;cursor:pointer;border-radius:4px;" if is_color else "display:none;"
             rows_html += f"""<div class="theme-row" style="display:grid;grid-template-columns:1fr 1.5fr 32px;gap:0.7rem;align-items:center;padding:0.4rem 0.5rem;border-bottom:1px solid var(--border);">
-              <div style="display:flex;flex-direction:column;gap:0.1rem;">{badge}<input type="text" class="key-input" value="{key}" readonly style="opacity:0.55;background:var(--bg);border:var(--border-thick) solid var(--border);color:var(--text);padding:0.3rem 0.4rem;border-radius:var(--radius);font-size:0.78rem;font-family:monospace;width:100%;box-sizing:border-box;"></div>
+              <div style="display:flex;flex-direction:column;gap:0.15rem;"><span style="font-size:0.82rem;color:var(--text);">{UI.escape(label)}</span><span style="display:flex;gap:0.3rem;align-items:center;">{badge}<input type="text" class="key-input" value="{key}" readonly title="theme variable name" style="opacity:0.5;background:var(--bg);border:none;color:var(--text_muted);padding:0.1rem 0.2rem;font-size:0.62rem;font-family:monospace;width:100%;box-sizing:border-box;"></span>{hint_html}</div>
               <div style="display:flex;gap:0.4rem;align-items:center;">
-                <input type="{input_type}" value="{value}" oninput="this.nextElementSibling.value=this.value" style="{color_style}">
-                <input type="text" value="{value}" class="val-input" oninput="this.previousElementSibling.value=this.value" style="flex:1;background:var(--bg);border:var(--border-thick) solid var(--border);color:var(--text);padding:0.3rem 0.4rem;border-radius:var(--radius);font-size:0.78rem;min-width:0;">
+                <input type="color" value="{_color_hex(value)}" oninput="td_pick_{pid}(this)" style="{color_style}">
+                <input type="text" value="{value}" class="val-input" oninput="td_sync_{pid}(this)" style="flex:1;background:var(--bg);border:var(--border-thick) solid var(--border);color:var(--text);padding:0.3rem 0.4rem;border-radius:var(--radius);font-size:0.78rem;min-width:0;">
               </div>
               <button type="button" onclick="this.closest('.theme-row').remove()" style="background:none;border:none;color:#ff5f5f;cursor:pointer;font-size:1rem;padding:0;">&#x2715;</button>
             </div>"""
-        pid = f"tp{abs(hash(save_url))%0xFFFFFF:06x}"
         presets_js = json.dumps(presets or {}).replace("</", "<\\/")   # safe inside the <script> block
         preset_opts = "".join(f"""<option value="{UI.escape(n)}">{UI.escape(n)}</option>""" for n in (presets or {}))
         preset_pick = f"""<select onchange="if(this.value) td_load_{pid}(TD_PRESETS_{pid}[this.value]); this.value=''" style="background:var(--bg);border:var(--border-thick) solid var(--border);color:var(--text);padding:0.4rem;border-radius:var(--radius);width:100%;margin-bottom:0.6rem;"><option value="">Load a saved theme into the editor...</option>{preset_opts}</select>""" if presets else ""
@@ -540,6 +583,10 @@ class UI:
             <button type="button" class="button" style="flex:1;" onclick="td_save_{pid}()">&#x1F4BE; Save</button>
           </div>
           <script>
+            function td_h2r_{pid}(h){{h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.substr(i,2),16));}}
+            function td_pick_{pid}(c){{var t=c.nextElementSibling,m=t.value.trim().match(/rgba?\\(([^)]*)\\)/),r=td_h2r_{pid}(c.value);
+              if(m){{var p=m[1].split(',').map(s=>s.trim()),a=p.length>3?p[3]:'1'; t.value='rgba('+r[0]+', '+r[1]+', '+r[2]+', '+a+')';}} else t.value=c.value;}}
+            function td_sync_{pid}(t){{var c=t.previousElementSibling,v=t.value.trim();try{{if(v[0]=='#')c.value=(v+'000000').slice(0,7);else{{var m=v.match(/rgba?\\((\\d+)[,\\s]+(\\d+)[,\\s]+(\\d+)/);if(m)c.value='#'+[1,2,3].map(i=>(+m[i]).toString(16).padStart(2,'0')).join('');}}}}catch(e){{}}}}
             function td_data_{pid}(){{ const o={{}}; document.querySelectorAll('#list-{pid} .theme-row').forEach(r=>{{const k=r.querySelector('.key-input')?.value?.trim(),v=r.querySelector('.val-input')?.value?.trim(); if(k) o[k]=v||'';}}); return o; }}
             function td_add_{pid}(){{
               const k=document.getElementById('nk-{pid}'),v=document.getElementById('nv-{pid}'); if(!k.value.trim()) return;

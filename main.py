@@ -112,6 +112,7 @@ async def inject_context(request: Request, call_next):
     User is intentionally NOT set as a global (race condition: one request's user could overwrite another's in a shared template context).
     """
     global base_theme
+    if request.url.path.startswith("/static/"): return await call_next(request)   # static assets need no user/theme/db work - skip it so every .js/.css/font hit is not a database round-trip (a cause of the recent slowness)
     db = SessionLocal()
     try:
         UI.reset_toolbar_layout() # reset per-request toolbar index counters

@@ -92,6 +92,8 @@ body.recall-hidden .toolbar-recall-btn { opacity: 0 !important; pointer-events: 
 .toolbar-recall-btn { 
     width: var(--recall_button_size, 3rem); 
     height: var(--recall_button_size, 3rem); 
+    font-size: calc(var(--recall_button_size, 3rem) * 0.42);   /* the arrow scales with the circle, so a larger size is actually easier to hit */
+    line-height: 1; 
     color: var(--accent); 
     background: var(--accent_dim); 
     border: var(--border-thick) solid var(--border); 
