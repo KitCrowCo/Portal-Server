@@ -24,6 +24,7 @@ from .style import *
 from .interface_manager import router as im_router, set_ws_manager, InterfaceManager, IMResponse, push_fragment, push_to_client, route_ws_intent
 from .file_server import *
 from . import built_ins as bf
+from . import scan_guard
 
 # -- DB init --
 Base.metadata.create_all(bind=engine)
@@ -46,7 +47,6 @@ SERVER_NAME = os.getenv("SERVER_NAME", "Portal Server")
 ROOT_DIR = os.getenv("ROOT_DIR", "/app")
 
 app = FastAPI(title = SERVER_NAME)
-app.add_middleware(ProxyHeadersMiddleware, trusted_hosts = ["*"])
 app.mount("/static", RevalidatedStatic(directory="core_files/static"), name="static") # Core static files mount
 app.include_router(control_router, prefix = "/control-panel")
 app.include_router(notify_router)
@@ -126,6 +126,9 @@ async def inject_context(request: Request, call_next):
     finally:
         db.close()
     return await call_next(request)
+
+scan_guard.install(app)   # added after inject_context, so it runs first: a refused source costs no database work
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts = ["*"])   # added last, so it runs first: every middleware sees the client address it resolves (trusted_hosts "*" lets any client set X-Forwarded-For - name the proxy's address when one is in front)
 
 # -- Module Security & Deps --
 

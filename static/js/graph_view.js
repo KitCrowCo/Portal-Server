@@ -1,7 +1,8 @@
 /* graph_view.js - interactive node/edge graph on a canvas, no dependencies. Any module can use it:
      <div class="graph-view" style="height:30rem"><script type="application/json">{"nodes":[{"id":"a","label":"A","type":"person","info":"text"}],"edges":[{"s":"a","t":"b","info":"text"}]}</script></div>
      <script src="/static/js/graph_view.js"></script><script>graphView(theBoxElement, {onOpen: function(node) {...}})</script>
-   Layout: force-directed (pairwise repulsion, edge springs, gentle pull to the centre), animated until it settles; dragging a node wakes it again.
+   Layout (opts.layout): "force" (default) - pairwise repulsion, edge springs, gentle pull to the centre, animated until it settles, dragging a node wakes it again;
+     "ring" - one circle, grouped by type, most linked first within a type; "rings" - concentric circles, the most linked nodes innermost. Ring layouts stay where they are put: dragging moves only the dragged node.
    Mouse / touch: drag the background to pan, the wheel or two fingers to zoom, drag a node to move it, tap a node to select it (its info and neighbours show), double-tap to call opts.onOpen(node).
    Colours: node types get distinct hues; edges and labels follow the portal theme (--accent, --text, --text_muted). */
 window.graphView = window.graphView || function (box, opts) {
@@ -18,6 +19,13 @@ window.graphView = window.graphView || function (box, opts) {
   var E = (data.edges || []).filter(function (e) { return e.s in idx && e.t in idx && e.s !== e.t; });
   E.forEach(function (e) { e.a = N[idx[e.s]]; e.b = N[idx[e.t]]; e.a.deg++; e.b.deg++; });
   var hues = {}, view = {x: 0, y: 0, k: 1}, sel = null, near = {}, drag = null, pan = null, moved = 0, alpha = 1, lastTap = 0, pts = {}, dirty = true;   /* dirty: redraw on the next frame (idle graphs cost nothing) */
+  var layout = opts.layout || 'force', physics = layout === 'force';
+  function place(list, r0, gap) {   /* list onto concentric circles from radius r0, gap apart, about 14 units between neighbours; one circle when r0 already holds them all */
+    var i = 0, r = r0;
+    while (i < list.length) { var cap = Math.max(6, Math.floor(6.2832 * r / 14)), take = gap ? Math.min(cap, list.length - i) : list.length - i; for (var j = 0; j < take; j++) { var a = 6.2832 * j / take; list[i + j].x = Math.cos(a) * r; list[i + j].y = Math.sin(a) * r; } i += take; r += gap; }
+  }
+  if (layout === 'ring') place(N.slice().sort(function (a, b) { return String(a.type || '').localeCompare(String(b.type || '')) || b.deg - a.deg; }), Math.max(60, N.length * 14 / 6.2832), 0);
+  if (layout === 'rings') place(N.slice().sort(function (a, b) { return b.deg - a.deg; }), 30, 40);
   function hue(t) { if (!(t in hues)) hues[t] = (Object.keys(hues).length * 137 + 190) % 360; return 'hsl(' + hues[t] + ',62%,56%)'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
   function resize() { var w = box.clientWidth, h = box.clientHeight; cv.width = w * dpr; cv.height = h * dpr; }
@@ -71,7 +79,7 @@ window.graphView = window.graphView || function (box, opts) {
     cv.setPointerCapture(ev.pointerId); pts[ev.pointerId] = {x: ev.clientX, y: ev.clientY}; moved = 0;
     if (Object.keys(pts).length > 1) { drag = null; pan = null; return; }
     var n = hit(world(ev));
-    if (n) { drag = n; alpha = Math.max(alpha, 0.25); } else pan = {x: ev.clientX - view.x, y: ev.clientY - view.y};
+    if (n) { drag = n; if (physics) alpha = Math.max(alpha, 0.25); } else pan = {x: ev.clientX - view.x, y: ev.clientY - view.y};
   });
   cv.addEventListener('pointermove', function (ev) {
     if (!(ev.pointerId in pts)) return;
@@ -82,7 +90,7 @@ window.graphView = window.graphView || function (box, opts) {
       pts[ev.pointerId] = {x: ev.clientX, y: ev.clientY}; moved = 99; dirty = true; return;
     }
     moved += Math.abs(ev.movementX) + Math.abs(ev.movementY);
-    if (drag) { var w = world(ev); drag.x = w.x; drag.y = w.y; alpha = Math.max(alpha, 0.25); }
+    if (drag) { var w = world(ev); drag.x = w.x; drag.y = w.y; if (physics) alpha = Math.max(alpha, 0.25); }
     else if (pan) { view.x = ev.clientX - pan.x; view.y = ev.clientY - pan.y; }
     dirty = true;
   });
@@ -103,7 +111,7 @@ window.graphView = window.graphView || function (box, opts) {
     var b = cv.getBoundingClientRect(), mx = ev.clientX - b.left - box.clientWidth / 2, my = ev.clientY - b.top - box.clientHeight / 2, f = Math.exp(-ev.deltaY * 0.0015), k = Math.max(0.05, Math.min(8, view.k * f));
     view.x = mx - (mx - view.x) * k / view.k; view.y = my - (my - view.y) * k / view.k; view.k = k; dirty = true;
   }, {passive: false});
-  for (var i = 0; i < (N.length > 400 ? 60 : 200); i++) step();
+  if (physics) for (var i = 0; i < (N.length > 400 ? 60 : 200); i++) step(); else alpha = 0;
   fit();
   window.addEventListener('resize', function () { dirty = true; });
   (function tick() { if (!box.isConnected) return; if (alpha > 0.002) { step(); dirty = true; } if (dirty) { draw(); dirty = false; } requestAnimationFrame(tick); })();
