@@ -38,7 +38,7 @@
             <!--  THEME - server-injected before first paint. No flash, no JS race.  -->
             <style id="theme-root-vars">
             	{% set active_theme = theme.copy() %}
-				{% if user and user.custom_theme %}{% set _ = active_theme.update(user.custom_theme) %}{% endif %}
+                {% if user and user.custom_theme and not theme_resolved %}{% set _ = active_theme.update(user.custom_theme) %}{% endif %}
 
                 @font-face { font-family:'Bitter'; src:url('/static/fonts/Bitter/Bitter-Regular.ttf'); }
                 @font-face { font-family:'Inter'; src:url('/static/fonts/Inter/Inter-Regular.ttf'); }

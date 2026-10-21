@@ -206,18 +206,17 @@ def clear_session(request: Request) -> None:
 
 async def resolve_theme_full(request: Request, module_ns: Optional[str] = None) -> dict:
     """Merges: hardcoded base -> server admin default -> module default -> user general -> user per-module override.
-    Always uses core's own DB session internally - never accepts a caller's db, since a module's
-    injected `db` dependency may be bound to that module's own separate database engine."""
+    Always uses core's own DB session internally - never accepts a caller's db, since a module's injected `db` dependency may be bound to that module's own separate database engine."""
     from .style import DEFAULT_THEMES, get_module_default_theme
     merged = dict(DEFAULT_THEMES.get("dark", {}))
     with contextmanager(get_db)() as db:
         row = db.query(ServerState).first()
         server_default = ((row.state or {}).get("_theme", {}) if row and row.state else {}).get("server_default", {})
     merged.update(server_default)
-    if module_ns: merged.update(get_module_default_theme(module_ns))
     user = _get_user(request)
     if user and getattr(user, "custom_theme", None): merged.update(user.custom_theme)
+    if module_ns: merged.update(get_module_default_theme(module_ns))   # a module's own setting overrides the general theme
     if module_ns and user:
         override = await get_state(request, scope="user", namespace=f"_theme_{module_ns}", key="overrides")
-        if override: merged.update(override)
+        if override: merged.update(override)   # most specific: this user tuning this module, still wins
     return merged

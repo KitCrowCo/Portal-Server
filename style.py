@@ -37,6 +37,7 @@ DEFAULT_THEMES = {
         "icon_size": "1.2rem",
         "recall_button_size": "1.5rem",
         "recall_button_pos": "1rem",
+        "btn_size": "2.2rem",
         "bg_image": "",
     },
     "light": {
@@ -58,6 +59,7 @@ DEFAULT_THEMES = {
         "icon_size": "1.2rem",
         "recall_button_size": "1.5rem",
         "recall_button_pos": "1rem",
+        "btn_size": "2.2rem",
         "bg_image": "none",
         "font_size": "1.2rem", # This can be bound to a settings slider later
     }
@@ -81,13 +83,14 @@ THEME_LABELS = {
     "radius": ("Corner rounding", "0 = square, larger = rounder"),
     "blur": ("Panel blur", "frosted-glass strength"),
     "icon_size": ("Icon size", ""),
+    "btn_size": ("Button size", "...bigger, easier tap targets"),
     "recall_button_size": ("Expand button size", "the round arrow that re-opens a closed toolbar - raise it to make it easier to hit"),
     "recall_button_pos": ("Expand button spacing", "gap from the screen edge"),
     "bg_image": ("Background image", "URL, or blank for none"),
     "glass_box_shadow": ("Panel shadow", ""),
 }
 # The handful most people actually change, pinned to the top of the editor in this order; everything else follows alphabetically.
-THEME_COMMON = ["name", "accent", "bg", "bg_panel", "text", "text_muted", "font_size", "radius", "recall_button_size", "icon_size"]
+THEME_COMMON = ["name", "accent", "bg", "bg_panel", "text", "text_muted", "font_size", "radius", "recall_button_size", "icon_size", "btn_size"]
 
 def _color_hex(v) -> str:
     """A #rrggbb for a native colour picker from #hex, rgb() or rgba(); #000000 when it is not a colour."""
@@ -141,7 +144,7 @@ class UI:
     # --- Buttons ---
 
     @staticmethod
-    def icon_button(icon, cmd = "", **kwargs): return f"""<button class="btn-icon" {f'id={kwargs.get("id")} ' if kwargs.get("id") else ""}onclick="{cmd}" {UI.htmx_html(kwargs.get("htmx", {}))} style="{kwargs.get('style', "width:var(--btn_size); height:var(--btn_size);")}" title="{kwargs.get("hint", "")}">{icon}</button>"""
+    def icon_button(icon, cmd = "", **kwargs): return f"""<button class="btn-icon" {f'id={kwargs.get("id")} ' if kwargs.get("id") else ""}onclick="{cmd}" {UI.htmx_html(kwargs.get("htmx", {}))} style="{kwargs.get('style', "width:var(--btn_size,2.2rem); height:var(--btn_size,2.2rem)")}" title="{kwargs.get("hint", "")}">{icon}</button>"""
 
     # **************Needs update to broader scoped and htmx/intent oriented************************************************************
     @staticmethod

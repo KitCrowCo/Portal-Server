@@ -458,7 +458,7 @@ _shell_im.scripts["set_cfg"] = [_handle_cfg_state]
 @app.get("/")
 async def dashboard(request: Request, user=Depends(get_current_user)):
     if not user: return RedirectResponse(url="/login")
-    admin_link = f"""<a class='nav-link' style='background:none; border:none; text-align:left; width:100%; padding:0.5rem 0; cursor:pointer;' hx-post='/im/in' hx-target='body' hx-swap='none' hx-vals='{json.dumps({'type': f'{_pre}_open_tab', 'path': '/control-panel', 'label': 'Control Panel', 'id': 'control-panel', 'lvl': 0})}'>&#x2699; Control Panel</a>"""
+    admin_link = f"""<a class='nav-link' style='background:none; border:none; text-align:left; width:100%; padding:0.5rem 0; cursor:pointer;' hx-post='/im/in' hx-target='body' hx-swap='none' hx-vals='{json.dumps({'type': f'{_pre}_open_tab', 'path': '/control-panel/', 'label': 'Control Panel', 'id': 'control-panel', 'lvl': 0})}'>&#x2699; Control Panel</a>"""
     if user.role == "admin": admin_link += f"""<button class='nav-link' style='background:none; border:none; text-align:left; width:100%; padding:0.5rem 0; cursor:pointer; color:var(--text);' hx-post='/_reset_nav_all' hx-swap='none' onclick="this.innerHTML='&#x231B; Resetting...'; setTimeout(() => this.innerHTML='&#x26A0; Reset All Navs', 2000);">&#x26A0; Reset All Navs</button>
                                                <button class='nav-link' style='background:none; border:none; text-align:left; width:100%; padding:0.5rem 0; cursor:pointer; color:var(--text);' hx-post='/rescan' hx-swap='none' onclick="this.innerHTML='&#x231B; Scanning...'; setTimeout(() => this.innerHTML='&#x27F3; Rescan Files', 2000);">&#x27F3; Rescan Files</button>"""
     ext_links = await get_state(request, scope="single", namespace="_portal", key="ext_links") or []
