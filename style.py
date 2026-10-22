@@ -184,7 +184,7 @@ class UI:
         responsive_size = (f"{side_size[side]}: min({size}, {max_size}%);" if overlay else f"""height: 100%;{" width: 100%" if side in ["left", "right"] else ""}""")
         toggle_cmd = f'''onclick="toggleToolbar('{bar_id}', '{side}', '{size}', '{mode}', '{arrows[side]}', '{arrows[op_side]}')"'''
         btn_pos = kwargs.get("btn_pos", f"position:absolute; {side}:0; {ortho_side}: calc({offset} + {bar_index*idx_off}rem); z-index:{Z_BASE + Z_side_stack + 3};")
-        recall_btn = "" if kwargs.get('locked', False) else f"""<button id="btn-{bar_id}" class="btn-icon toolbar-recall-btn" style="{btn_pos}" {toggle_cmd}>{arrows[side] if start_open else arrows[op_side]}</button>"""
+        recall_btn = "" if kwargs.get('locked', False) else f"""<button id="btn-{bar_id}" class="btn-icon toolbar-recall-btn" style="font_size:var(--recall_button_size); {btn_pos}" {toggle_cmd}>{arrows[side] if start_open else arrows[op_side]}</button>"""
         inline_close = "" if (kwargs.get('locked', False) or not overlay or kwargs.get('inline_close', True) is False) else f"""<button type="button" class="btn-icon toolbar-inline-close" style="position:absolute; {"bottom" if side!="top" else "top"}:0.4rem; {"right" if side!="right" else "left"}:0.4rem; z-index:{Z_BASE + Z_side_stack + 2};" {toggle_cmd} title="Collapse">&#x2715;</button>"""
         if kwargs.get('resizable', False):
             if side in ["left", "right"]:

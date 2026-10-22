@@ -5,10 +5,13 @@
 # The address is request.client.host: behind a reverse proxy that is the X-Forwarded-For value ProxyHeadersMiddleware accepted, so its trusted_hosts decides whether a client can forge it.
 import os, time, math, ipaddress
 from fastapi.responses import PlainTextResponse
+from jose import jwt, JWTError
+from .auth import SECRET_KEY, ALGORITHM
 
 THRESHOLD, HALF_LIFE = float(os.getenv("SCAN_THRESHOLD", "8")), float(os.getenv("SCAN_HALF_LIFE_S", "600"))
 EXEMPT = [ipaddress.ip_network(n.strip(), strict=False) for n in os.getenv("SCAN_EXEMPT", "").split(",") if n.strip()]
 _SCORES: dict = {}   # address -> [score, time of last update]
+CLIENT_HEADER = os.getenv("SCAN_CLIENT_HEADER", "").strip().lower()
 
 def _exempt(addr: str) -> bool:
     try: ip = ipaddress.ip_address(addr)
@@ -30,10 +33,19 @@ def _prune():
     for a, (s, t) in list(_SCORES.items()):
         if s * 0.5 ** ((now - t) / HALF_LIFE) < 0.05: del _SCORES[a]
 
+def _signed_in(request) -> bool:
+    token = request.cookies.get("access_token") or (request.headers.get("authorization", "")[7:] if request.headers.get("authorization", "").startswith("Bearer ") else "")
+    if not token: return False
+    try: return bool(jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM]).get("sub"))
+    except JWTError: return False
+
+def _client(request) -> str: return (request.headers.get(CLIENT_HEADER, "").split(",")[0].strip() if CLIENT_HEADER else "") or (request.client.host if request.client else "")
+
 def install(app):
     @app.middleware("http")
     async def scan_guard(request, call_next):
-        addr = request.client.host if request.client else ""
+        addr = _client(request)
+        if not addr or _exempt(addr) or _signed_in(request): return await call_next(request)
         if not addr or _exempt(addr): return await call_next(request)
         if (s0 := _score(addr)) >= THRESHOLD:
             s = _score(addr, 1.0)
