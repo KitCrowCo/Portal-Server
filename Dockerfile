@@ -17,17 +17,13 @@ WORKDIR /app
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends curl git netcat-openbsd sqlite3 ca-certificates build-essential libglib2.0-0 graphviz tzdata && rm -rf /var/lib/apt/lists/*
 
-# Configure git globals:
-#   safe.directory=* — prevents "dubious ownership" when container runs as root but volume-mounted files are owned by your host UID
-#   identity         — required for commits
-#   defaultBranch    — use 'main' not 'master'
-RUN git config --global safe.directory "*" \
- && git config --global init.defaultBranch main \
- && git config --global user.email "munin742@gmail.com" \
- && git config --global user.name "joshua"
+# Git globals: safe.directory=* (no "dubious ownership" for mounted folders owned by the host user), default branch main.
+# No commit identity here: Git Manager's sync commits as the portal user who pushes (users in data/git_manager/sync.json).
+RUN git config --global safe.directory "*" && git config --global init.defaultBranch main
 
 # Secure user context and file permissions
-RUN useradd --create-home --shell /bin/bash portal && mkdir -p /app/data /app/modules /app/core_files && chown -R portal:portal /app
+RUN useradd --create-home --shell /bin/bash portal && mkdir -p /app/data /app/modules /app/core_files
+#&& chown -R portal:portal /app
 
 # Python deps
 COPY requirements.txt .
@@ -38,7 +34,8 @@ COPY . .
 COPY core_files/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 # Fix permissions for the portal user
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh && chown -R portal:portal /app/core_files /app/modules
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+#&& chown -R portal:portal /app/core_files /app/modules
 
 # Drop root privileges
 USER portal

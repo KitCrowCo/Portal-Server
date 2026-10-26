@@ -23,7 +23,7 @@ mkdir -p /app/data /app/modules /app/tools
 
 # 3. Handle Permission Adjustments for Mounted Volumes
 # (Fixes permission errors when local host users map volumes)
-chmod -R 775 /app/data /app/modules /app/tools || true
+#chmod -R 775 /app/data /app/modules /app/tools || true
 
 # Execute the main container command (Uvicorn)
 exec "$@"

@@ -2831,10 +2831,15 @@ class ShadowStore:
     def _sp(self, rel_path): return self.dir / f"{self._key(rel_path)}.json"
     def _bp(self, rel_path): return self.dir / f"{self._key(rel_path)}.bin"
 
-    def stage(self, rel_path: str, new_content: str, author: str = "ai") -> dict:
+    _PREV_KEEP = 30   # earlier pending versions kept per file, so one run's versions can be taken back (undo_tag)
+
+    def stage(self, rel_path: str, new_content: str, author: str = "ai", tag: str = "") -> dict:
+        """Stages a text change. Restaging a pending change by the same author keeps the earlier version in "prev" (newest last) with its tag - tag names who staged a version (an agent run), so undo_tag can take one run's versions back."""
         try: base = self.fm.read(rel_path)
         except Exception: base = ""
-        entry = {"path": rel_path, "kind": "text", "base": base, "proposed": new_content, "author": author, "status": "pending", "staged": time.time()}
+        old = self.get(rel_path)
+        prev = (old.get("prev", []) + [{k: old.get(k) for k in ("proposed", "tag", "staged")}])[-self._PREV_KEEP:] if old and old.get("status") == "pending" and old.get("kind") == "text" and old.get("author") == author else []
+        entry = {"path": rel_path, "kind": "text", "base": base, "proposed": new_content, "author": author, "status": "pending", "staged": time.time(), **({"tag": tag} if tag else {}), **({"prev": prev} if prev else {})}
         self._sp(rel_path).write_text(json.dumps(entry, indent=2))
         if self.auto_accept: self.accept(rel_path); entry["status"] = "accepted"
         return entry
@@ -2899,6 +2904,19 @@ class ShadowStore:
         self._sp(rel_path).unlink(missing_ok=True)
         self._bp(rel_path).unlink(missing_ok=True)
         return True
+
+    def undo_tag(self, rel_path: str, tag: str) -> str:
+        """Takes back the versions tag staged on top of a pending change: the newest earlier version from another tag becomes the proposal again, or the change is rejected when tag made all of it.
+        Refused ("later") when a version from another tag is on top - that later work was built on this one. Returns "undone", "rejected", "later" or "" (nothing of tag's pending)."""
+        e = self.get(rel_path)
+        if not e or e.get("status") != "pending" or e.get("tag") != tag:
+            return "later" if e and e.get("status") == "pending" and any(v.get("tag") == tag for v in e.get("prev", [])) else ""
+        prev = list(e.get("prev", []))
+        while prev and prev[-1].get("tag") == tag: prev.pop()
+        if not prev: self.reject(rel_path); return "rejected"
+        top = prev.pop()
+        self._sp(rel_path).write_text(json.dumps({**e, "proposed": top["proposed"], "tag": top.get("tag", ""), "staged": top.get("staged", e["staged"]), "prev": prev}, indent=2))
+        return "undone"
 
     def reject(self, rel_path: str) -> bool:
         found = self._sp(rel_path).exists()
