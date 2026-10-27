@@ -438,8 +438,8 @@ class UI:
                     tot_n = child_node.get("child_files_count", 0)
                     # For selection counting without walking the tree, we check the global selected set against this path prefix
                     sel_n = sum(1 for s in selected if s.startswith(rel_str + "/")) if tot_n else 0
-                    cb = f"""<input type="checkbox" {"checked" if tot_n and sel_n == tot_n else ""} class="{'tree-cb-partial' if 0 < sel_n < tot_n else ''}" {hx_attrs}>""" if selectable and hx_attrs else ""
-                    count = f'<span style="font-size:.6rem;color:var(--text_muted);margin-left:.15rem">({sel_n}/{tot_n}{"~" if 0 < sel_n < tot_n else ""})</span>' if tot_n and selectable else ""
+                    cb = f"""<input type="checkbox" {"checked" if tot_n and sel_n == tot_n else ""} class="{'tree-cb-partial' if sel_n and sel_n != tot_n else ''}" {hx_attrs}>""" if selectable and hx_attrs else ""   # sel_n over tot_n: ticked entries for files no longer on disk - shown as partial, not as all
+                    count = f"""<span style="font-size:.6rem;margin-left:.15rem;{"color:var(--accent);font-weight:600" if sel_n else "color:var(--text_muted)"}">({sel_n}/{tot_n})</span>""" if tot_n and selectable else ""
                     folder_open = any(a == rel_str or a.startswith(rel_str + "/") for a in active)
                     lazy = "" if folder_open else f"""hx-get="/ui/tree?ctx={token}&amp;rel={urllib.parse.quote(rel_str)}&amp;depth={depth + 1}" hx-trigger="toggle once" hx-target="find .tree-lazy" hx-swap="outerHTML" hx-on::response-error="var l=this.querySelector('.tree-lazy'); if(l) l.textContent='could not open this folder (HTTP '+event.detail.xhr.status+') - see the server log'" hx-on::send-error="var l=this.querySelector('.tree-lazy'); if(l) l.textContent='could not reach the server - reload the page'\""""   # a failed load says so instead of leaving the placeholder
                     children = UI.tree(path=child_abs_str, depth=depth + 1, _ctx=token) if folder_open else f"""<div class="tree-lazy" style="font-size:.65rem;color:var(--text_muted);padding:.1rem .3rem .1rem {(depth + 1) * 0.72:.2f}rem">&#x2026;</div>"""
@@ -448,12 +448,10 @@ class UI:
                                        {cb}
                                        <span class="tree-caret" style="opacity:.5;flex-shrink:0;font-size:.5rem;display:inline-block;transition:transform .12s">&#x25B6;</span>
                                        <span style="flex-shrink:0">{UI._TREE_ICON_FOLDER}</span>
-                                       <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">{UI.escape(label_fn(child_node["name"]) if label_fn else child_node["name"])}</span>
+                                       <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;{"color:var(--accent)" if sel_n else ""}">{UI.escape(label_fn(child_node["name"]) if label_fn else child_node["name"])}</span>
                                        {count}
                                        {ctx_btn}
-                                    </summary>
-                                    {children}
-                                </details>"""
+                                    </summary>"""
                 else:
                     icon = UI._TREE_ICONS.get(child_node.get("suffix", ""), UI._TREE_ICON_DEFAULT)
                     cb = f'<input type="checkbox" {"checked" if rel_str in selected else ""} {hx_attrs}>' if selectable and hx_attrs else ""

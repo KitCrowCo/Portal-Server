@@ -164,7 +164,7 @@ details[open] > summary > .tree-caret { transform: rotate(90deg); }
 .tree-ctx-menu { font-size: .72rem; }
 .tree-fs-row.tree-active, details.tree-active > summary.tree-fs-row { background: var(--accent_dim); }
 .tree-leaf.tree-active, details.tree-active > summary.tree-summary { background: var(--accent_dim); color: var(--accent); }
-.tree-cb-partial { background: linear-gradient(135deg, transparent 45%, var(--text_muted) 45%, var(--text_muted) 55%, transparent 55%); }
+.tree-cb-partial { appearance: none; -webkit-appearance: none; width: .8rem; height: .8rem; margin: 0; flex-shrink: 0; cursor: pointer; border: var(--border-thick) solid var(--accent); border-radius: .15rem; background: linear-gradient(var(--accent), var(--accent)) center / 60% .15rem no-repeat; }   /* a folder with some files ticked: a box with a dash (native checkboxes ignore a background) */
 
 input[type=file]::file-selector-button {}
 
