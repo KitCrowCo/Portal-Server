@@ -451,7 +451,9 @@ class UI:
                                        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;{"color:var(--accent)" if sel_n else ""}">{UI.escape(label_fn(child_node["name"]) if label_fn else child_node["name"])}</span>
                                        {count}
                                        {ctx_btn}
-                                    </summary>"""
+                                    </summary>
+                                    {children}
+                                </details>"""
                 else:
                     icon = UI._TREE_ICONS.get(child_node.get("suffix", ""), UI._TREE_ICON_DEFAULT)
                     cb = f'<input type="checkbox" {"checked" if rel_str in selected else ""} {hx_attrs}>' if selectable and hx_attrs else ""
