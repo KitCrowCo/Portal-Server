@@ -1,5 +1,6 @@
 # style.py
 import re, io, os, json, pathlib, copy, time, urllib.parse, secrets
+from fastapi import HTTPException
 from collections import OrderedDict
 from typing import Dict, Set, Tuple
 from .file_server import FileStructure
