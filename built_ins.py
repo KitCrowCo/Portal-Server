@@ -1978,10 +1978,16 @@ class PortalEditor:
 
 # --- Settings Manager (Strictly Agnostic) ---
 
+def as_name_list(v) -> list:
+    """A list of names from what forms and stored settings hold: a list, one string, a comma-separated string, or nothing."""
+    return [str(x).strip() for x in (v if isinstance(v, (list, tuple, set)) else str(v or "").split(",")) if str(x).strip()]
+
 class SettingField:
-    def __init__(self, name, label, type="text", default=None, options=None, hint="", hx_intent=None, hx_target=None, step=None, min=None, max=None, advanced=False, hx_get = None):
-        self.name, self.label, self.type = name, label, type
-        self.default = default if default is not None else ({} if type == "json" else "")
+    """type "checklist": a tick list stored as a list of names; options are (value, label, hint, group). invert=True stores what is NOT ticked, so anything added to the options later starts ticked.
+    type "combo": a text input that suggests its options while still taking any typed value."""
+    def __init__(self, name, label, type="text", default=None, options=None, hint="", hx_intent=None, hx_target=None, step=None, min=None, max=None, advanced=False, hx_get = None, invert=False):
+        self.name, self.label, self.type, self.invert = name, label, type, invert
+        self.default = default if default is not None else ({} if type == "json" else [] if type == "checklist" else "")
         self.hx_intent = hx_intent
         self.options, self.hint, self.hx_get, self.hx_target = options if options is not None else [], hint, hx_get, hx_target
         self.step = step if step is not None else ("any" if (isinstance(default, float) or default is None) else 1)
@@ -1994,8 +2000,13 @@ class SettingField:
             except TypeError: return self.options()
         return self.options
 
+    def checklist_value(self, form: dict, name_prefix: str = "") -> list:
+        """The stored list from a submitted form. Inverted: the options shown and not ticked, plus earlier entries that were not shown this time (a tool whose toolset is switched off keeps its setting)."""
+        fname, ticked = f"{name_prefix}{self.name}", as_name_list(form.get(f"{name_prefix}{self.name}"))
+        return [*as_name_list(form.get(f"{fname}__keep")), *(v for v in as_name_list(form.get(f"{fname}__shown")) if v not in ticked)] if self.invert else ticked
+
 class SettingsError(ValueError): """A form value that cannot be stored as its field's type - raised instead of silently storing the default."""
-    
+
 class SettingsGroup:
     def __init__(self, name, label, fields, json_path):
         self.name = name
@@ -2022,7 +2033,9 @@ class SettingsGroup:
         data = {}
         for f in self.fields:
             raw = form_data.get(f"{name_prefix}{f.name}")
-            if f.type == "checkbox":
+            if f.type == "checklist":
+                data[f.name] = f.checklist_value(form_data, name_prefix)
+            elif f.type == "checkbox":
                 data[f.name] = bool(raw)
             elif f.type == "number":
                 try:
@@ -2045,6 +2058,8 @@ class SettingsGroup:
         tgt = 'hx-swap="none"' if f.hx_target == "none" else f'''hx-target="{f.hx_target}"'''   # "none": the intent answers with OOB swaps only, so there is no main swap to empty its target
         hx_attr = f""" hx-post="/im/in" hx-vals='{{"type":"{f.hx_intent}"}}' {tgt} hx-trigger="change" hx-include='closest form'""" if (f.hx_intent and f.hx_target) else ""        
         fname = f"{name_prefix}{f.name}"
+        if f.type == "checklist": return self._render_checklist(f, val, values, fname, hint, hx_attr)
+        if f.type == "combo": return f"""<label style="display:block;margin-bottom:1rem">{html.escape(f.label)}{hint}<input type="text" name="{fname}" value="{html.escape(str(val))}" list="{fname}_list" class="module-select" style="width:100%" autocomplete="off"{hx_attr}></label>{self._combo_list(f, values, fname)}"""
         if f.type == "select":
             opts = "".join(f'<option value="{html.escape(str(v))}" {"selected" if str(val)==str(v) else ""}>{html.escape(str(l))}</option>' for v,l in ((o if isinstance(o,(tuple,list)) else (o,o)) for o in f.get_options(values)))
             select_html = f'<select name="{fname}"{hx_attr} class="module-select" style="width:100%">{opts}</select>'
@@ -2064,6 +2079,25 @@ class SettingsGroup:
         if f.type == "textarea":
             return f'<label style="display:block;margin-bottom:1rem">{html.escape(f.label)}{hint}<textarea name="{fname}"{hx_attr} class="cm-input" style="width:100%" rows="4">{html.escape(str(val))}</textarea></label>'
         return f'<label style="display:block;margin-bottom:1rem">{html.escape(f.label)}{hint}<input type="{f.type}" name="{fname}" value="{html.escape(str(val))}" class="module-select" style="width:100%"{hx_attr}></label>'
+
+    def _combo_list(self, f, values: dict, fname: str, oob: str = "") -> str:
+        items = "".join(f"""<option value="{html.escape(str(v))}" label="{html.escape(str(l))}"></option>""" for v, l, *_ in ((o if isinstance(o, (tuple, list)) else (o, o)) for o in f.get_options(values)))
+        return f"""<datalist id="{fname}_list"{oob}>{items}</datalist>"""
+
+    def _render_checklist(self, f, val, values: dict, fname: str, hint: str, hx_attr: str) -> str:
+        chosen, opts, groups = set(as_name_list(val)), [(*o, "", "")[:4] if isinstance(o, (tuple, list)) else (o, o, "", "") for o in f.get_options(values)], {}
+        for o in opts: groups.setdefault(o[3], []).append(o)
+        note = lambda h: f""" <span style="font-size:.65rem;color:var(--text_muted)">{html.escape(str(h))}</span>""" if h else ""
+        box = lambda v, l, h, _: f"""<label style="display:block;margin:0 0 .15rem"><input type="checkbox" name="{fname}" value="{html.escape(str(v))}" {"checked" if (str(v) in chosen) != f.invert else ""}{hx_attr}> {html.escape(str(l))}{note(h)}</label>"""
+        body = "".join((f"""<div class="status-label" style="margin-top:.3rem">{html.escape(str(g))}</div>""" if g else "") + "".join(box(*o) for o in items) for g, items in groups.items())
+        hidden = "".join(f"""<input type="hidden" name="{fname}__shown" value="{html.escape(str(o[0]))}">""" for o in opts) + "".join(f"""<input type="hidden" name="{fname}__keep" value="{html.escape(v)}">""" for v in chosen - {str(o[0]) for o in opts}) if f.invert else ""
+        return f"""<details class="sec" id="{fname}_wrap" style="margin-bottom:1rem"{" open" if not f.invert else ""}><summary>{html.escape(f.label)} ({len(opts)})</summary>{hint}{body or '<div class="status-label">(nothing available with these settings)</div>'}{hidden}</details>"""
+
+    def field_oob(self, name: str, values: dict, name_prefix: str = "") -> str:
+        """One field's options as an out-of-band swap, for when another field they depend on changed. Nothing else in the form is touched, so focus and open sections stay as they are. Use with imr.raw."""
+        f, fname = next(x for x in self.fields if x.name == name), f"{name_prefix}{name}"
+        if f.type == "combo": return self._combo_list(f, values, fname, ' hx-swap-oob="true"')
+        return self._render_field(f, values, None, name_prefix).replace("<details ", '<details hx-swap-oob="true" ', 1)
 
     def render(self, values: dict, fm=None, name_prefix: str = "") -> str:
         primary = [f for f in self.fields if not getattr(f, "advanced", False)]
