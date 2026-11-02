@@ -330,6 +330,7 @@ class InterfaceManager:
 
 @router.post("/in")
 async def handle_intent_route(request: Request) -> HTMLResponse:
+    if getattr(request.state, "user", None) is None: raise HTTPException(status_code=401, detail="Not authenticated")   # intents are the portal's whole command surface (Dev Studio's shell among them): nothing runs without a login
     try:
         ct = request.headers.get("content-type", "")
         if "application/json" in ct:
