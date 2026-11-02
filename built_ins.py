@@ -1375,11 +1375,8 @@ function cmToast(msg) {
 
 class ChatManager:
 
-    @property
-    def CSS(self): return (CHAT_CSS + f""".cm-me .cm-bubble{{background:var(--rp-bubble-me-bg, {self.bubble_me_bg});border-color:var(--rp-bubble-me-border, {self.bubble_me_border});}}.cm-other .cm-bubble{{background:var(--rp-bubble-other-bg, {self.bubble_other_bg});border-color:var(--rp-bubble-other-border, {self.bubble_other_border});}}""")
-
     SCRIPT = CHAT_SCRIPT + CHAT_VOICE_JS   # the voice script is inert unless a chat renders voice controls
-
+    
     def __init__(self, **kwargs):
         self.namespace = kwargs.get('namespace', "chat")
         self.base_url = kwargs.get('base_url', "").rstrip("/")
@@ -1428,7 +1425,7 @@ class ChatManager:
         if self.IM is not None and kwargs.get('on_submit'): self.IM.scripts[self.intent_name] = [kwargs['on_submit']]
 
     @property
-    def CSS(self): return (CHAT_CSS + CHAT_VOICE_CSS + f""".cm-me .cm-bubble{{background:{self.bubble_me_bg};border-color:{self.bubble_me_border};}}.cm-other .cm-bubble{{background:{self.bubble_other_bg};border-color:{self.bubble_other_border};}}""")
+    def CSS(self): return (CHAT_CSS + CHAT_VOICE_CSS + f""".cm-me .cm-bubble{{background:var(--rp-bubble-me-bg, {self.bubble_me_bg});border-color:var(--rp-bubble-me-border, {self.bubble_me_border});}}.cm-other .cm-bubble{{background:var(--rp-bubble-other-bg, {self.bubble_other_bg});border-color:var(--rp-bubble-other-border, {self.bubble_other_border});}}""")   # --rp-bubble-*: a person's bubble colours from a module's theme overrides (RP Server's Options), set on that module's app shell; this chat's own colours otherwise
 
     def shell(self, sid, messages=None, user=None, header_html="", extra_footer="", sprites=None, viewer_name="", room_owner="", is_working=False, partial_content="", partial_thinking="", owns_conversation=False, stop_intent="", voice_opts=None):
         style_cls = f"cm-s-{self.view_style}"
