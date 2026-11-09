@@ -46,8 +46,17 @@ VERBOSE = os.getenv("VERBOSE", False)
 SERVER_NAME = os.getenv("SERVER_NAME", "Portal Server")
 ROOT_DIR = os.getenv("ROOT_DIR", "/app")
 
+OVERRIDE_STATIC = pathlib.Path("./data/_core/static")   # this instance's own versions of core static files (PWA icons, manifest.json, js/sw.js): a file here is served in place of the core_files/static file at the same path. Served publicly like /static - no private files here.
+OVERRIDE_STATIC.mkdir(parents=True, exist_ok=True)
+
+class OverlayStatic(RevalidatedStatic):
+    """Looks in the override folder first, then the shipped folder - an instance customizes a core static file by placing its own copy in data, never by editing or mounting over core files."""
+    def __init__(self, override: pathlib.Path, **kw): super().__init__(**kw); self.all_directories = [str(override), *self.all_directories]
+
+def static_file(rel: str) -> pathlib.Path: return o if (o := OVERRIDE_STATIC / rel).is_file() else pathlib.Path("./core_files/static") / rel
+
 app = FastAPI(title = SERVER_NAME)
-app.mount("/static", RevalidatedStatic(directory="core_files/static"), name="static") # Core static files mount
+app.mount("/static", OverlayStatic(OVERRIDE_STATIC, directory="core_files/static"), name="static") # Core static files mount, with this instance's overrides from data
 app.include_router(control_router, prefix = "/control-panel")
 app.include_router(notify_router)
 app.include_router(im_router, prefix = "/im", tags = ["interface-manager"])
@@ -137,6 +146,14 @@ metas = {"module":{}, "tool": {}}
 
 def validate_module_name(name: str) -> bool: return bool(name and not name.startswith((".", "_")) and re.match(r"^[a-zA-Z][a-zA-Z0-9_]*$", name))
 
+def item_data_dir(kind: str, item: str) -> str: return f"./data/_tools/{item}" if kind == "tool" else f"./data/{item}"   # tools keep data under one reserved folder (no module name starts with "_"), so a tool and a module of the same name never share a folder
+
+def tool_data_moved(item: str) -> bool:
+    """False (and says why) while a tool's data is still only in its pre-_tools folder: the tool is not loaded, so it cannot start over in an empty folder beside the old one. Moving ./data/<tool> to ./data/_tools/<tool> - or creating the new folder empty, to start fresh - lets it load."""
+    if not os.path.isdir(f"./data/{item}") or os.path.isdir(item_data_dir("tool", item)): return True
+    print(f"""--- NOT LOADED: tool {item} - its data is in ./data/{item}; move that folder to ./data/_tools/{item} (or create ./data/_tools/{item} empty to start fresh) and restart ---""")
+    return False
+
 def check_module_dependencies(module_path: str):
     req_path = os.path.join(module_path, "requirements.txt")
     if os.path.exists(req_path):
@@ -156,7 +173,7 @@ def load_server_router(path, item, prefix, dependencies={}, router_type="module"
     dash = "_" if path_modifier else ""
     main_path = f"{path}/{path_modifier}{dash}{item}.py"
     if not os.path.exists(main_path): return False
-    if router_type == "module": os.makedirs(f"./data/{item}", exist_ok=True)
+    os.makedirs(item_data_dir(router_type, item), exist_ok=True)
     effective_prefix = "public" if path_modifier == "public" else prefix
     try:
         # Prevent dual-instantiation: reuse the module if the Tool loader just created it
@@ -211,7 +228,7 @@ def load_modules(module_type="module"):
         return register_sub_routes
     for item in os.listdir(modules_dir):
         module_path = os.path.join(modules_dir, item)
-        if not os.path.isdir(module_path) or not validate_module_name(item): continue
+        if not os.path.isdir(module_path) or not validate_module_name(item) or (module_type == "tool" and not tool_data_moved(item)): continue
         item_init_path = os.path.join(module_path, "__init__.py") # GUARANTEE ITEM __init__.py EXISTS (e.g., tools/my_tool/__init__.py) This makes the specific tool/module a valid sub-package.
         if not os.path.exists(item_init_path):
             with open(item_init_path, "w") as f: pass
@@ -240,7 +257,8 @@ def load_modules(module_type="module"):
                                "register_bridge_slot": register_bridge_slot,
                                "register_service": register_service,
                                "services":         SERVICES,
-                               "register_startup": register_startup}
+                               "register_startup": register_startup,
+                               "data_dir":         item_data_dir(module_type, item)}
         if module_type == "tool" and os.path.exists(f"{module_path}/{item}.py"):
             try:
                 module_name = f"tools.{item}.{item}"
@@ -256,8 +274,8 @@ def load_modules(module_type="module"):
                 traceback.print_exc()
         admin_router = load_server_router(module_path, item, prefix=module_type, dependencies=router_dependencies, router_type=module_type, path_modifier="", verbose=VERBOSE)
         if admin_router:
-            os.makedirs(f"./data/{item}/static", exist_ok=True)
-            app.mount(f"/{module_type}/assets/{item}", RevalidatedStatic(directory=f"./data/{item}/static"), name=f"{module_type}_assets_{item}")
+            os.makedirs(f"{item_data_dir(module_type, item)}/static", exist_ok=True)
+            app.mount(f"/{module_type}/assets/{item}", RevalidatedStatic(directory=f"{item_data_dir(module_type, item)}/static"), name=f"{module_type}_assets_{item}")
             if os.path.exists(f"{module_path}/public_{item}.py"):
                 if VERBOSE: print(f"Mounting Public Router: {item}")
                 public_deps = {"templates": templates, "theme": active_theme.config if active_theme else {}, "tools": Tools, "resolve_theme": resolve_theme_full, "get_state": get_state}
@@ -415,17 +433,17 @@ async def start_ws_heartbeat(): asyncio.create_task(manager.heartbeat_loop())
 # -- PWA Worker --
 
 @app.get("/sw.js")
-async def serve_sw(): return FileResponse("./core_files/static/js/sw.js", media_type="application/javascript")
+async def serve_sw(): return FileResponse(static_file("js/sw.js"), media_type="application/javascript")
 
 @app.get("/favicon.ico", include_in_schema=False)
-async def favicon(): return FileResponse("./core_files/static/icon-192.png")
+async def favicon(): return FileResponse(static_file("icon-192.png"))
 
 # -- Home Page --
 
 async def _render_content_area(request, state): return state, f"""<div id="sub-content-area" hx-get="{state.get("tabs", {}).get(state.get("active", ""), {}).get("path", "/launcher")}" hx-trigger="load" hx-target="#content-root" hx-swap="innerHTML">Loading...</div>"""
 
-_shell_im = InterfaceManager(nesting_level = -1, db_path="im_registry.db") # Level -1: portal chrome intents - bridge state, main sidebar, user controls - These never need a content area and are always present regardless of what module is open
-_portal_im = InterfaceManager(nesting_level = 0, db_path="im_registry.db") # Level 0: dashboard content - tab navigation, portal-level tab state
+_shell_im = InterfaceManager(nesting_level = -1, db_path="./data/_core/im_registry.db") # Level -1: portal chrome intents - bridge state, main sidebar, user controls - These never need a content area and are always present regardless of what module is open
+_portal_im = InterfaceManager(nesting_level = 0, db_path="./data/_core/im_registry.db") # Level 0: dashboard content - tab navigation, portal-level tab state
 _pre = "_portal"
 TM = bf.TabManager(namespace = "_nav", tab_bar_id = "portal-nav-bar-inner", content_id = "content-root", render_content_fn = _render_content_area, intent_prefix = _pre, IM = _portal_im, empty = {"tabs": {"launcher-0": {"id": "launcher-0", "path": "/launcher", "label": "Module Launcher", "icon": "", "order": 0}}, "active": "launcher-0"}, nesting_level = 0)
 

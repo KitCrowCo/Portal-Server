@@ -5,6 +5,7 @@ import threading
 import time
 import json
 import os
+import warnings
 from typing import Dict, Any, Optional, Set
 
 # --- Thread-Safe Global State ---
@@ -189,6 +190,8 @@ def start_workspace_service(root_path: str = None):
             self.scanner.patch_node(event.src_path, "deleted")
             self.scanner.patch_node(event.dest_path, "created")
 
+    # watchdog 7 warns each time a recursive watch re-registers a folder it already watches (a new folder whose subfolders were seen first). The watch is reused and keeps working; the warning prints the whole watch table, once per new folder.
+    warnings.filterwarnings("ignore", message="Callback with id .* already exists for watch", category=RuntimeWarning)
     with _INIT_LOCK:
         if _SERVICE_INITIALIZED: return _GLOBAL_OBSERVER
         _SERVICE_INITIALIZED = True  # claimed immediately - the crawl below runs outside the lock so concurrent reads see a partial/empty registry instead of blocking, never a duplicate crawl

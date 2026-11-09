@@ -213,7 +213,9 @@ class InterfaceManager:
         self.nesting_level = nesting_level
         self._registry_cache = {}
         self.scripts = {}
-        self.engine = create_engine(f"sqlite:///./data/{db_path}", connect_args={"check_same_thread": False})
+        db_file = pathlib.Path(db_path if db_path.startswith(("./", "/")) else f"./data/{db_path}")   # a path from the portal root (an item's own data_dir) or, for older callers, a name under ./data
+        db_file.parent.mkdir(parents=True, exist_ok=True)
+        self.engine = create_engine(f"sqlite:///{db_file}", connect_args={"check_same_thread": False})
         Base.metadata.create_all(self.engine)
         self.Session = sessionmaker(bind=self.engine)
         self.om = (operating_mode or WebFrame)(self)
