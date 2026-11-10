@@ -148,11 +148,15 @@ def validate_module_name(name: str) -> bool: return bool(name and not name.start
 
 def item_data_dir(kind: str, item: str) -> str: return f"./data/_tools/{item}" if kind == "tool" else f"./data/{item}"   # tools keep data under one reserved folder (no module name starts with "_"), so a tool and a module of the same name never share a folder
 
-def tool_data_moved(item: str) -> bool:
-    """False (and says why) while a tool's data is still only in its pre-_tools folder: the tool is not loaded, so it cannot start over in an empty folder beside the old one. Moving ./data/<tool> to ./data/_tools/<tool> - or creating the new folder empty, to start fresh - lets it load."""
-    if not os.path.isdir(f"./data/{item}") or os.path.isdir(item_data_dir("tool", item)): return True
-    print(f"""--- NOT LOADED: tool {item} - its data is in ./data/{item}; move that folder to ./data/_tools/{item} (or create ./data/_tools/{item} empty to start fresh) and restart ---""")
-    return False
+def tool_data_ready(item: str) -> bool:
+    """Gives a tool its data folder under ./data/_tools (always True). Data kept before that layout, in ./data/<tool>, is moved there whole the first time - nothing is copied or deleted, and moving it back restores the old layout. Where a module had the same name the folder was shared, so the module starts a new ./data/<module> (what it kept there was its interface registry, rebuilt as pages render)."""
+    new, old = pathlib.Path(item_data_dir("tool", item)), pathlib.Path(f"./data/{item}")
+    if not new.exists() and old.is_dir():
+        new.parent.mkdir(parents=True, exist_ok=True)
+        old.rename(new)
+        print(f"--- tool {item}: data moved from {old} to {new} ---")
+    new.mkdir(parents=True, exist_ok=True)
+    return True
 
 def check_module_dependencies(module_path: str):
     req_path = os.path.join(module_path, "requirements.txt")
@@ -228,7 +232,7 @@ def load_modules(module_type="module"):
         return register_sub_routes
     for item in os.listdir(modules_dir):
         module_path = os.path.join(modules_dir, item)
-        if not os.path.isdir(module_path) or not validate_module_name(item) or (module_type == "tool" and not tool_data_moved(item)): continue
+        if not os.path.isdir(module_path) or not validate_module_name(item) or (module_type == "tool" and not tool_data_ready(item)): continue
         item_init_path = os.path.join(module_path, "__init__.py") # GUARANTEE ITEM __init__.py EXISTS (e.g., tools/my_tool/__init__.py) This makes the specific tool/module a valid sub-package.
         if not os.path.exists(item_init_path):
             with open(item_init_path, "w") as f: pass
