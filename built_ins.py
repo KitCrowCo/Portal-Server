@@ -1464,7 +1464,7 @@ class ChatManager:
         t = msg.get("timestamp","") or msg.get("created_at","")
         ts = (str(t)[:16].replace("T"," ") if isinstance(t, str) else t.strftime("%H:%M")) if t else ""
         info_parts = []; tok_count = f'~{len(content_raw)//4}t' if self.show_info else ""
-        if self.show_model and msg.get("model"): info_parts.append(msg["model"].split(":")[0])
+        if self.show_model and msg.get("model"): info_parts.append(UI.escape(str(msg["model"])))   # the whole name: what follows a colon tells one model from another as often as not
         if self.show_info and msg.get("prompt_tokens"): info_parts.append(f'{msg["prompt_tokens"]}+{msg.get("response_tokens",0)}t')
         meta_left = UI.escape(display) if not is_me else ""
         meta_right = " ".join(filter(None, [ts] + info_parts + ([tok_count] if tok_count else [])))
@@ -1482,6 +1482,7 @@ class ChatManager:
         if can_delete and self.allow_delete and mid:
             if self.action_intent_prefix: acts.append(f"""<button class="cm-act" hx-post="/im/in" hx-target="body" hx-swap="none" hx-vals='{{"type": "{self.action_intent_prefix}_msg_delete", "id": "{mid}", "lvl":{self.nesting_level}}}' hx-confirm="Delete?" title='Delete'>&#x2715;</button>""")
             elif self.base_url: acts.append(f"""<button class="cm-act" hx-post="{self.base_url}/msg/delete" hx-vals='{{"id":"{mid}"}}' hx-target="#cm-msg-{mid}" hx-swap="outerHTML" hx-confirm="Delete?" title="Delete">&#x2715;</button>""")
+        acts += [f"""<button class="cm-act" hx-post="/im/in" hx-target="body" hx-swap="none" hx-vals='{UI.escape(json.dumps(a["vals"]))}' title="{UI.escape(a.get("title", ""))}">{a.get("icon", "&#x22EF;")}</button>""" for a in msg.get("actions") or []]   # a message's own actions, given by whoever made it: [{"icon", "title", "vals": the intent it sends}]       
         acts_html = f'<div class="cm-acts-side">{"".join(acts)}</div>' if acts else ""
         bwrap = f'<div class="cm-bwrap">{bubble}</div>'
         if role == "system": return f'<div class="cm-msg cm-sys cm-full" id="cm-msg-{mid}" data-msg-id="{mid}">{bwrap}</div>'
@@ -2070,7 +2071,7 @@ class SettingsGroup:
         if f.type == "checkbox":
             return f'<label style="display:block;margin-bottom:1rem"><input type="checkbox" name="{fname}" value="1" {"checked" if val else ""}{hx_attr}> {html.escape(f.label)}{hint}</label>'
         if f.type == "json":
-            val_str = json.dumps(val, indent=2) if isinstance(val, dict) else str(val)
+            val_str = json.dumps(val, indent=2) if isinstance(val, (dict, list)) else str(val)   # a list is JSON as much as an object is: shown the way it is parsed back
             return f'<label style="display:block;margin-bottom:1rem">{html.escape(f.label)}{hint}<textarea name="{fname}"{hx_attr} class="cm-input" style="width:100%;font-family:monospace" rows="4">{html.escape(val_str)}</textarea></label>'
         if f.type == "file_picker":
             input_id = f"fp-{fname}-{id(self)}"
