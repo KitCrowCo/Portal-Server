@@ -1482,7 +1482,7 @@ class ChatManager:
         if can_delete and self.allow_delete and mid:
             if self.action_intent_prefix: acts.append(f"""<button class="cm-act" hx-post="/im/in" hx-target="body" hx-swap="none" hx-vals='{{"type": "{self.action_intent_prefix}_msg_delete", "id": "{mid}", "lvl":{self.nesting_level}}}' hx-confirm="Delete?" title='Delete'>&#x2715;</button>""")
             elif self.base_url: acts.append(f"""<button class="cm-act" hx-post="{self.base_url}/msg/delete" hx-vals='{{"id":"{mid}"}}' hx-target="#cm-msg-{mid}" hx-swap="outerHTML" hx-confirm="Delete?" title="Delete">&#x2715;</button>""")
-        acts += [f"""<button class="cm-act" hx-post="/im/in" hx-target="body" hx-swap="none" hx-vals='{UI.escape(json.dumps(a["vals"]))}' title="{UI.escape(a.get("title", ""))}">{a.get("icon", "&#x22EF;")}</button>""" for a in msg.get("actions") or []]   # a message's own actions, given by whoever made it: [{"icon", "title", "vals": the intent it sends}]       
+        acts += [f"""<button class="cm-act" hx-post="/im/in" hx-target="body" hx-swap="none" hx-vals='{UI.escape(json.dumps(a["vals"]))}' title="{UI.escape(a.get("title", ""))}">{a.get("icon", "&#x22EF;")}</button>""" for a in msg.get("actions") or []]   # a message's own actions, given by whoever made it: [{"icon", "title", "vals": the intent it sends}]
         acts_html = f'<div class="cm-acts-side">{"".join(acts)}</div>' if acts else ""
         bwrap = f'<div class="cm-bwrap">{bubble}</div>'
         if role == "system": return f'<div class="cm-msg cm-sys cm-full" id="cm-msg-{mid}" data-msg-id="{mid}">{bwrap}</div>'
@@ -2043,7 +2043,7 @@ class SettingsGroup:
                     v = float(raw) if raw not in (None, "") else f.default
                     data[f.name] = int(v) if f.step == 1 else v
                 except Exception: data[f.name] = f.default
-            elif f.type == "json":
+            elif f.type in ("json", "items"):
                 if isinstance(raw, (dict, list)): data[f.name] = raw
                 elif raw and raw.strip():
                     try: data[f.name] = json.loads(raw)
@@ -2077,6 +2077,11 @@ class SettingsGroup:
             input_id = f"fp-{fname}-{id(self)}"
             picker_html = fm.folder_picker_html(selected=str(val), wire_to_input_id=input_id) if fm else '<i style="color:var(--text_muted)">No file manager context</i>'
             return f'<div style="margin-bottom:1rem"><label>{html.escape(f.label)}{hint}</label><input type="text" id="{input_id}" name="{fname}" value="{html.escape(str(val))}" class="module-select" style="width:100%;font-family:monospace"><div style="max-height:8rem;overflow-y:auto;border:var(--border-thick) solid var(--border);border-radius:var(--radius);padding:.2rem;margin-top:.2rem">{picker_html}</div></div>'
+        if f.type == "items":   # files and folders picked from fm's tree; the value is the list of their paths
+            input_id = f"ip-{fname}-{id(self)}"
+            picked = val if isinstance(val, list) else json.loads(val) if val else []
+            tree = fm.items_picker_html(picked, input_id) if fm else '<i style="color:var(--text_muted)">No file manager context</i>'
+            return f"""<div style="margin-bottom:1rem"><label>{html.escape(f.label)}{hint}</label><input type="hidden" id="{input_id}" name="{fname}" value="{html.escape(json.dumps(picked))}">{tree}</div>"""
         if f.type == "textarea":
             return f'<label style="display:block;margin-bottom:1rem">{html.escape(f.label)}{hint}<textarea name="{fname}"{hx_attr} class="cm-input" style="width:100%" rows="4">{html.escape(str(val))}</textarea></label>'
         return f'<label style="display:block;margin-bottom:1rem">{html.escape(f.label)}{hint}<input type="{f.type}" name="{fname}" value="{html.escape(str(val))}" class="module-select" style="width:100%"{hx_attr}></label>'
@@ -2374,6 +2379,20 @@ class FileManager:
                 else: out += f"""<label style="display:flex;align-items:center;gap:.3rem;padding:.15rem .3rem;padding-left:{depth*0.9 + 0.3}rem;font-size:.78rem;cursor:pointer;"><span class="fp-mark"></span>{radio} &#x1F4C1; {UI.escape(d.name)}</label>"""
             return out
         return f"""<div class="folder-picker-root" style="max-height:14rem;overflow-y:auto;border:var(--border-thick) solid var(--border);border-radius:var(--radius);padding:.3rem"><label style="display:flex;align-items:center;gap:.3rem;padding:.15rem .3rem;font-size:.8rem;cursor:pointer;"><input type="radio" name="parent" value="" {"checked" if not selected else ""} onclick="event.stopPropagation();{onclick_extra}"> &#x1F4C1; (root)</label><div style="padding-left:.9rem">{_walk()}</div></div>"""
+
+    def items_picker_html(self, selected: list = (), wire_to_input_id: str = "", filter_fn=None) -> str:
+        """Folders and files to tick, any number of each: a ticked folder stands for everything in it. Every tick writes the ticked paths, as a JSON list, into the input wire_to_input_id - the value a form sends. Same tree and look as folder_picker_html."""
+        sel = set(selected or [])
+        on = f"""onclick="event.stopPropagation();var r=this.closest('.items-picker-root');document.getElementById('{wire_to_input_id}').value=JSON.stringify([...r.querySelectorAll('input[type=checkbox]:checked')].map(e=>e.value));" """
+        def box(rel): return f"""<input type="checkbox" value="{UI.escape(rel)}" {"checked" if rel in sel else ""} {on}>"""
+        def _walk(rel="", depth=0):
+            out = ""
+            for child_rel, d, is_dir in UI.list_children(self.resolve(rel), self.root, filter_fn):
+                pad = f"padding:.15rem .3rem;padding-left:{depth*0.9 + 0.3}rem;font-size:.78rem;"
+                if not is_dir: out += f"""<label style="display:flex;align-items:center;gap:.3rem;{pad}cursor:pointer;">{box(child_rel)} &#x1F4C4; {UI.escape(d.name)}</label>"""
+                else: out += f"""<details {"open" if any(x.startswith(child_rel + "/") for x in sel) else ""} style="margin:0;"><summary style="display:flex;align-items:center;gap:.3rem;{pad}cursor:pointer;list-style:none;">{box(child_rel)} &#x1F4C1; {UI.escape(d.name)}</summary>{_walk(child_rel, depth + 1)}</details>"""
+            return out
+        return f"""<div class="items-picker-root" style="max-height:16rem;overflow-y:auto;border:var(--border-thick) solid var(--border);border-radius:var(--radius);padding:.3rem">{_walk() or '<i style="color:var(--text_muted);font-size:.75rem">empty</i>'}</div>"""
 
     async def save_uploads(self, parent_rel: str, files: list, rel_paths: list[str] = None, on_complete=None) -> list[str]:
         """Writes a batch of UploadFile objects under parent_rel, sanitizing every path segment..."""
