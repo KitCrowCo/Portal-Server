@@ -204,6 +204,7 @@
                     const btn = document.getElementById('btn-' + id);
                     const isOpen = bar.classList.toggle('active');
                     bar.dataset.side = side; bar.dataset.size = size; bar.dataset.mode = mode;
+                    if (isOpen && (side === 'left' || side === 'right') && matchMedia('(max-width: 46rem)').matches) { var other = bar.parentElement && bar.parentElement.querySelector(':scope > .toolbar.toolbar-' + (side === 'left' ? 'right' : 'left') + '.active'); if (other) closeToolbar(other); }   /* narrow screens: side toolbars slide over the same content, so one is open at a time */
                     if (btn) btn.innerHTML = isOpen ? arrowOpen : arrowClosed;
                     updateLayout(bar.closest('[data-shell]'));
                     repositionRecallBtns();
