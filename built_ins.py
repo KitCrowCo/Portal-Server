@@ -12,6 +12,7 @@ from .style import UI, STYLE_GROUPS
 from .state import get_state, set_state, clear_state, clear_session
 from .interface_manager import push_update
 from .file_server import notify_manual_mutation
+from .charts import Charts
 from PIL import Image as _PILImageThumb
 import openpyxl
 import pypdf
@@ -2084,7 +2085,8 @@ class SettingsGroup:
             return f"""<div style="margin-bottom:1rem"><label>{html.escape(f.label)}{hint}</label><input type="hidden" id="{input_id}" name="{fname}" value="{html.escape(json.dumps(picked))}">{tree}</div>"""
         if f.type == "textarea":
             return f'<label style="display:block;margin-bottom:1rem">{html.escape(f.label)}{hint}<textarea name="{fname}"{hx_attr} class="cm-input" style="width:100%" rows="4">{html.escape(str(val))}</textarea></label>'
-        return f'<label style="display:block;margin-bottom:1rem">{html.escape(f.label)}{hint}<input type="{f.type}" name="{fname}" value="{html.escape(str(val))}" class="module-select" style="width:100%"{hx_attr}></label>'
+        auto = ' autocomplete="new-password"' if f.type == "password" else ""   # a key or token, not the person's login: browsers would otherwise fill it with the saved portal password
+        return f'<label style="display:block;margin-bottom:1rem">{html.escape(f.label)}{hint}<input type="{f.type}" name="{fname}" value="{html.escape(str(val))}" class="module-select" style="width:100%"{auto}{hx_attr}></label>'
 
     def _combo_list(self, f, values: dict, fname: str, oob: str = "") -> str:
         items = "".join(f"""<option value="{html.escape(str(v))}" label="{html.escape(str(l))}"></option>""" for v, l, *_ in ((o if isinstance(o, (tuple, list)) else (o, o)) for o in f.get_options(values)))
