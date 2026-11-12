@@ -1547,8 +1547,9 @@ class ChatManager:
 
     def stream_content_html(self, sid: str, full_content: str, thinking: str = "") -> str:
         """Generates OOB updates for live streaming content within this manager style."""
-        think_html = f'<div class="cm-stream-think">{UI.escape(thinking)}</div>' if thinking else ""
-        return f'<div id="cm-stream-{sid}" hx-swap-oob="innerHTML">{think_html}<div class="cm-content">{md_plus_transpiler(full_content, mode=self.markdown_mode) if self.markdown else UI.escape(full_content)}</div></div>'
+        writing = bool(full_content.strip())   # while only thinking has come, the thinking is shown open; once the answer starts it folds away under a line that says so
+        think_html = f"""<details class="cm-stream-think"{"" if writing else " open"}><summary>{"Thought first" if writing else "Thinking ..."}</summary>{UI.escape(thinking)}</details>""" if thinking else ""
+        return f"""<div id="cm-stream-{sid}" hx-swap-oob="innerHTML">{think_html}<div class="status-label">{"Writing ..." if writing else "" if thinking else "Waiting for the first words ..."}</div><div class="cm-content">{md_plus_transpiler(full_content, mode=self.markdown_mode) if self.markdown else UI.escape(full_content)}</div></div>"""
 
     def stream_clear_html(self, sid: str) -> str: return f'<div id="cm-stream-{sid}" hx-swap-oob="innerHTML"></div>' # Generates an OOB update to wipe out the active stream view element.
 
