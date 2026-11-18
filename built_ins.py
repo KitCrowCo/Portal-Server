@@ -1473,7 +1473,8 @@ class ChatManager:
         meta = f'<div class="cm-meta">{meta_left}{" - " if meta_left and meta_right else ""}{meta_right}{edited}</div>' if (meta_left or meta_right) else ""
         audio = msg.get("audio") or {}   # {"url", "autoplay"?}: native player = replay; autoplay is set only on the freshly pushed copy, never stored
         audio_html = f"""<audio class="cm-audio" controls preload="none" {"autoplay" if audio.get("autoplay") else ""} src="{UI.escape(audio["url"])}"></audio>""" if audio.get("url") else ""
-        bubble = f"""<div class="cm-bubble" id="cm-bubble-{mid}" data-raw="{UI.escape(content_raw)}">{meta}<div class="cm-content">{content}</div>{audio_html}{think_html}</div>""" # data-raw stores original markdown for copy
+        seen_html = f"""<details class="cm-think"><summary>&#x1F441; As read from the pictures</summary><div class="cm-think-body">{UI.escape(msg["seen"])}</div></details>""" if msg.get("seen") else ""
+        bubble = f"""<div class="cm-bubble" id="cm-bubble-{mid}" data-raw="{UI.escape(content_raw)}">{meta}<div class="cm-content">{content}</div>{self._files_html(msg.get("files"))}{seen_html}{audio_html}{think_html}</div>""" # data-raw stores original markdown for copy
         acts = []
         if self.allow_copy and mid: acts.append(f"""<button class="cm-act" onclick="cmCopyText(document.getElementById('cm-bubble-{mid}').dataset.raw||'')" title="Copy markdown">&#x2398;</button>""")
         if can_edit and self.allow_edit and mid:
@@ -1490,6 +1491,13 @@ class ChatManager:
         avatar = self._avatar_html(display, sprites.get(display,"")) if self.show_avatars else ""
         role_cls = "cm-me" if is_me else "cm-other"
         return f'<div class="cm-msg {role_cls}" id="cm-msg-{mid}" data-msg-id="{mid}">{avatar}{bwrap}{acts_html}</div>'
+
+    def _files_html(self, files) -> str:
+        """Files that came with a message ([{"name", "url", "full"?, "image"}]): pictures shown small (url), each opening whole (full) in a new tab; other files as named links."""
+        def one(f):
+            inner = f"""<img src="{UI.escape(f["url"])}" alt="{UI.escape(f["name"])}" loading="lazy" style="max-width:min(100%,16rem);max-height:12rem;border-radius:.3rem">""" if f.get("image") else f"""&#x1F4C4; {UI.escape(f["name"])}"""
+            return f"""<a href="{UI.escape(f.get("full") or f["url"])}" target="_blank" rel="noopener" title="{UI.escape(f["name"])}">{inner}</a>"""
+        return f"""<div class="row" style="flex-wrap:wrap;gap:.3rem">{"".join(one(f) for f in files)}</div>""" if files else ""
 
     def _voice_html(self, sid, voice_opts=None) -> str:
         """Mic controls for the footer. voice_opts tunes call-mode detection per conversation (threshold_db, bargein_db, bargein_ms, min_db, start_ms, end_ms, preroll_ms, min_voiced_ms, voicing, max_ms, echo_margin_db, talkover, echo_route, merge_running, captions, caption_lines); unset keys use the script defaults. The audio intent's owner may push a `cm-voice` trigger {sid, heard} after transcribing: heard=false resumes a reply the utterance paused."""
