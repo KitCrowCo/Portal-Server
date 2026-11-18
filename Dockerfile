@@ -22,7 +22,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl git netcat
 RUN git config --global safe.directory "*" && git config --global init.defaultBranch main
 
 # Secure user context and file permissions
-RUN useradd --create-home --shell /bin/bash portal && mkdir -p /app/data /app/modules /app/core_files
+# PUID / PGID: the user and group id the portal runs as. Give the ids of the host account that owns the mounted folders (code checkouts, data), so the portal can write them - git pulls included: docker compose build --build-arg PUID=$(id -u Astronic) --build-arg PGID=$(id -g Astronic)
+ARG PUID=1000
+ARG PGID=1000
+RUN groupadd -g ${PGID} portal && useradd --create-home --shell /bin/bash -u ${PUID} -g ${PGID} portal && mkdir -p /app/data /app/modules /app/core_files
 #&& chown -R portal:portal /app
 
 # Python deps
