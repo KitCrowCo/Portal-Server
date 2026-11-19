@@ -36,6 +36,9 @@ RUN pip install --no-cache-dir --upgrade pip &&  pip install --no-cache-dir -r r
 COPY . .
 COPY core_files/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
+# Every module's and tool's own requirements, installed into the image: (awk 1: a file without a last newline does not run into the next) the portal then starts with no internet (it installs a missing one at start only as a fallback, which needs the internet and lasts only until the container is recreated)
+RUN awk 1 modules/*/requirements.txt tools/*/requirements.txt 2>/dev/null | grep -v '^\s*#' | sort -u > /tmp/extra_requirements.txt && if [ -s /tmp/extra_requirements.txt ]; then pip install --no-cache-dir -r /tmp/extra_requirements.txt; fi
+
 # Fix permissions for the portal user
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 #&& chown -R portal:portal /app/core_files /app/modules

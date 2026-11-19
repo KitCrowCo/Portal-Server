@@ -166,7 +166,7 @@ def check_module_dependencies(module_path: str):
         installed = {pkg.key for pkg in pkg_resources.working_set}
         missing = [d for d in deps if d.split("==")[0].lower() not in installed]
         if missing:
-            print(f"--- WARNING: {module_path} missing deps: {missing} ---")
+            print(f"--- WARNING: {module_path} missing deps: {missing} - installing now (needs the internet; lasts until the container is recreated: rebuild the image with this module present to keep them) ---")
             subprocess.check_call([sys.executable, "-m", "pip", "install", "--user", *missing])
             site.addsitedir(site.getusersitepackages())
             importlib.invalidate_caches()
