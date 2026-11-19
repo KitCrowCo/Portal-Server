@@ -31,6 +31,8 @@ class FileWatchdog:
         self.debounce_delay = debounce_delay
         self.skip_dirs = frozenset({".git", "__pycache__", "node_modules", ".trash", ".venv", "venv"})
         self.skip_suffixes = frozenset({".bak", ".pyc", ".pyo"})
+        self.unwatched = tuple((self.root / x.strip()).as_posix() for x in os.getenv("FILE_WATCH_SKIP", "data/_tools/aviary/runs").split(",") if x.strip())   # folders crawled but not watched live (.env FILE_WATCH_SKIP, comma-separated, relative to the root): ones that change constantly and are read through their own tool, not the file tree
+        self._watches: dict = {}   # folder -> its watch (one per folder, not one recursive watch: skipped folders then never reach the kernel's event queue)
         self._timer: Optional[threading.Timer] = None
         self._timer_lock = threading.Lock()
         self._init_db()
@@ -115,6 +117,22 @@ class FileWatchdog:
             conn.executemany("INSERT INTO registry (path, parent, type, data) VALUES (?, ?, ?, ?)", [(p, str(pathlib.Path(p).parent), v['type'], json.dumps(v)) for p, v in new_registry.items()])
             conn.commit()
 
+    def kept(self, d: str) -> bool:
+        """Whether a folder is watched live: not a skipped name (.git, venvs, hidden ...), not under an unwatched folder."""
+        return not any(part in self.skip_dirs or part.startswith(".") for part in pathlib.Path(d).relative_to(self.root).parts) and not any(d == u or d.startswith(u + "/") for u in self.unwatched)
+
+    def watch_tree(self, observer, handler, top: str):
+        """One watch on top and on every kept folder below it. Called at start and for each folder that appears (made or moved in), so the kernel only queues events of folders the tree shows."""
+        for d, dirs, _ in os.walk(top):
+            if not self.kept(d): dirs[:] = []
+            else:
+                dirs[:] = [x for x in dirs if self.kept(os.path.join(d, x))]
+                if d not in self._watches: self._watches[d] = observer.schedule(handler, d, recursive=False)
+
+    def unwatch_tree(self, observer, top: str):
+        """Drops the watches of a folder that is gone and of everything below it, so a folder made again at the same place is watched anew."""
+        for d in [d for d in self._watches if d == top or d.startswith(top + "/")]: observer.unschedule(self._watches.pop(d))
+
     def patch_node(self, absolute_path: str, event_type: str):
         """Update memory and queue for database sync. For a genuinely new path, this also links it into its parent's direct_children list - without this, a newly created file exists in the registry as an orphaned node and never appears in any tree render of its parent, since tree rendering walks direct_children rather than scanning the whole registry."""
         file_path = pathlib.Path(absolute_path).resolve()
@@ -182,11 +200,18 @@ def start_workspace_service(root_path: str = None):
     from watchdog.events import FileSystemEventHandler
 
     class DynamicTreeHandler(FileSystemEventHandler):
-        def __init__(self, scanner: FileWatchdog): self.scanner = scanner
-        def on_created(self, event): self.scanner.patch_node(event.src_path, "created")
+        def __init__(self, scanner: FileWatchdog, observer): self.scanner, self.observer = scanner, observer
+        def on_created(self, event):
+            if event.is_directory: self.scanner.watch_tree(self.observer, self, event.src_path)
+            self.scanner.patch_node(event.src_path, "created")
         def on_modified(self, event): self.scanner.patch_node(event.src_path, "modified")
-        def on_deleted(self, event): self.scanner.patch_node(event.src_path, "deleted")
+        def on_deleted(self, event):
+            if event.is_directory: self.scanner.unwatch_tree(self.observer, event.src_path)
+            self.scanner.patch_node(event.src_path, "deleted")
         def on_moved(self, event):
+            if event.is_directory:
+                self.scanner.unwatch_tree(self.observer, event.src_path)
+                self.scanner.watch_tree(self.observer, self, event.dest_path)
             self.scanner.patch_node(event.src_path, "deleted")
             self.scanner.patch_node(event.dest_path, "created")
 
@@ -202,7 +227,7 @@ def start_workspace_service(root_path: str = None):
 
     if os.path.exists(root):
         observer = Observer()
-        observer.schedule(DynamicTreeHandler(_GLOBAL_WATCHDOG), path=root, recursive=True)
+        _GLOBAL_WATCHDOG.watch_tree(observer, DynamicTreeHandler(_GLOBAL_WATCHDOG, observer), _GLOBAL_WATCHDOG.root.as_posix())
         observer.start()
         with _INIT_LOCK: _GLOBAL_OBSERVER = observer
     return _GLOBAL_OBSERVER
