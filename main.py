@@ -276,6 +276,7 @@ def load_modules(module_type="module"):
                                "register_service": register_service,
                                "services":         SERVICES,
                                "register_startup": register_startup,
+                               "quiet_log":        quiet_log,
                                "data_dir":         item_data_dir(module_type, item)}
         if module_type == "tool" and os.path.exists(f"{module_path}/{item}.py"):
             try:
@@ -313,6 +314,16 @@ templates.env.globals.update(bridge_slots=lambda user: "".join(fn(user) for fn i
 
 SERVICES = {}   # name -> functions a tool or module offers the others (e.g. "agent": submit_run, run_status); looked up when used, so the order things load in does not matter
 def register_service(name: str, functions: dict): SERVICES[name] = functions
+
+QUIET_PATHS = set()   # path prefixes whose successful GETs are left out of the access log: pages that poll every few seconds (registered by what polls)
+def quiet_log(prefix: str): QUIET_PATHS.add(prefix)
+
+class _QuietPolls(logging.Filter):
+    """Drops uvicorn access lines of successful GETs to a registered polling path; errors and every other request are still logged."""
+    def filter(self, r):
+        a = r.args if isinstance(r.args, tuple) and len(r.args) >= 5 else None   # uvicorn: (client, method, path, http version, status)
+        return not (a and a[1] == "GET" and int(a[4]) < 400 and any(str(a[2]).startswith(p) for p in QUIET_PATHS))
+logging.getLogger("uvicorn.access").addFilter(_QuietPolls())
 
 STARTUP_TASKS, _BG_TASKS = [], set()   # background loops tools and modules ask for (init runs before the event loop exists, so they start at server startup); tasks are held so they are not garbage-collected
 def register_startup(fn): STARTUP_TASKS.append(fn)
