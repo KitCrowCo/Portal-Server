@@ -144,6 +144,16 @@ app.add_middleware(ProxyHeadersMiddleware, trusted_hosts = ["*"])   # added last
 
 metas = {"module":{}, "tool": {}}
 
+LOAD_ERRORS = {}   # "kind/item" -> why it did not load: a module or tool that fails is left out and the portal starts without it
+
+def load_failed(kind: str, item: str, e: BaseException, what: str = "failed to load"):
+    """A module or tool that could not load: said loudly in the log, kept in LOAD_ERRORS, and left out."""
+    LOAD_ERRORS[f"{kind}/{item}"] = f"{what}: {type(e).__name__}: {e}"
+    print(f"--- {kind} {item} {what} and is left out (the portal starts without it): {type(e).__name__}: {e} ---")
+    traceback.print_exception(e)
+
+def item_disabled(path: str) -> bool: return os.path.exists(os.path.join(path, "DISABLED"))   # a file named DISABLED in a module's or tool's folder keeps it from loading, without moving or deleting anything
+
 def validate_module_name(name: str) -> bool: return bool(name and not name.startswith((".", "_")) and re.match(r"^[a-zA-Z][a-zA-Z0-9_]*$", name))
 
 def item_data_dir(kind: str, item: str) -> str: return f"./data/_tools/{item}" if kind == "tool" else f"./data/{item}"   # tools keep data under one reserved folder (no module name starts with "_"), so a tool and a module of the same name never share a folder
@@ -207,9 +217,10 @@ def load_server_router(path, item, prefix, dependencies={}, router_type="module"
             mod.init_module(deps_with_meta)
             if verbose: print(f"Environment injected into module: {item}")
         return True
-    except Exception as e:
-        print(f"Error loading {path_modifier}{dash}{item} router: {e}")
-        traceback.print_exc()
+    except (Exception, SystemExit) as e:   # SystemExit too: a module calling exit() must not stop the portal
+        app.routes[:] = [r for r in app.routes if not (getattr(r, "path", "").startswith(f"/{effective_prefix}/{item}/") or getattr(r, "path", "") == f"/{effective_prefix}/{item}")]   # a router included before init_module failed is taken out again: the item is off, not half on
+        metas[router_type].pop(item, None)
+        load_failed(router_type, f"{path_modifier}{dash}{item}", e)
         return False
 
 def load_modules(module_type="module"):
@@ -232,11 +243,14 @@ def load_modules(module_type="module"):
         return register_sub_routes
     for item in os.listdir(modules_dir):
         module_path = os.path.join(modules_dir, item)
-        if not os.path.isdir(module_path) or not validate_module_name(item) or (module_type == "tool" and not tool_data_ready(item)): continue
+        if not os.path.isdir(module_path) or not validate_module_name(item) or item_disabled(module_path) or (module_type == "tool" and not tool_data_ready(item)): continue
         item_init_path = os.path.join(module_path, "__init__.py") # GUARANTEE ITEM __init__.py EXISTS (e.g., tools/my_tool/__init__.py) This makes the specific tool/module a valid sub-package.
         if not os.path.exists(item_init_path):
             with open(item_init_path, "w") as f: pass
-        check_module_dependencies(module_path)
+        try: check_module_dependencies(module_path)
+        except (Exception, SystemExit) as e:
+            load_failed(module_type, item, e, "its requirements could not be installed")
+            continue
         router_dependencies = {"auth":             get_current_user,
                                "db":               get_db,
                                "templates":        templates,
@@ -273,9 +287,9 @@ def load_modules(module_type="module"):
                 spec.loader.exec_module(mod)
                 Tools[item] = mod
                 if VERBOSE: print(f"Loaded Internal Tool: {item}")
-            except Exception as e:
-                print(f"--- ERROR Loading Internal Tool: {item} ---")
-                traceback.print_exc()
+            except (Exception, SystemExit) as e:
+                load_failed(module_type, item, e)
+                continue
         admin_router = load_server_router(module_path, item, prefix=module_type, dependencies=router_dependencies, router_type=module_type, path_modifier="", verbose=VERBOSE)
         if admin_router:
             os.makedirs(f"{item_data_dir(module_type, item)}/static", exist_ok=True)
@@ -313,7 +327,7 @@ async def start_registered_tasks():
 def get_module_list(module_type="module"):
     modules_path = f"./{module_type}s"
     if not os.path.exists(modules_path): return []
-    return [d for d in os.listdir(modules_path) if os.path.isdir(os.path.join(modules_path, d)) and validate_module_name(d)]
+    return [d for d in os.listdir(modules_path) if os.path.isdir(os.path.join(modules_path, d)) and validate_module_name(d) and not item_disabled(os.path.join(modules_path, d)) and f"{module_type}/{d}" not in LOAD_ERRORS]   # one left out (DISABLED, or it failed to load) is not offered
 
 def get_module_access_config() -> dict:
     """Returns {module_name: [allowed_role_or_username, ...]} from ServerState._portal."""
@@ -376,7 +390,8 @@ def sync_module_docs():
 
 load_modules("module")
 sync_module_docs()
-templates.env.globals.update(get_modules=get_module_list)
+templates.env.globals.update(get_modules=get_module_list, load_errors=lambda: LOAD_ERRORS)
+if LOAD_ERRORS: print("--- Started without: " + "; ".join(f"{k} ({v})" for k, v in LOAD_ERRORS.items()) + " ---")
 
 @app.get("/_load_module")
 async def load_module(module: str): return RedirectResponse(url=f"/module/{module}/", status_code=302)
