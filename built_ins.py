@@ -156,7 +156,7 @@ MD_BLOCK_CSS = """
 .md-details{border:var(--border-thick) solid var(--border);border-radius:var(--radius);margin:.5rem 0;overflow:hidden;}
 .md-details summary{cursor:pointer;padding:.4rem .6rem;font-weight:600;list-style:none;user-select:none;}
 .md-details summary::-webkit-details-marker{display:none;}
-.md-details summary::before { content: '\25B6'; display: inline-block; width: 1.2em; font-size:0.8em; transition: transform 0.2s ease; }
+.md-details summary::before { content: '\\25B6'; display: inline-block; width: 1.2em; font-size:0.8em; transition: transform 0.2s ease; }
 .md-details[open] summary::before { transform: rotate(90deg); }
 .md-details-body{padding:.4rem .8rem .6rem;border-top:var(--border-thick) solid var(--border);}
 .md-task-done{text-decoration:line-through; opacity:.55;}
