@@ -25,6 +25,7 @@ from .interface_manager import router as im_router, set_ws_manager, InterfaceMan
 from .file_server import *
 from . import built_ins as bf
 from . import scan_guard
+from . import scope
 
 # -- DB init --
 Base.metadata.create_all(bind=engine)
@@ -83,6 +84,10 @@ def startup_db_check(db = Depends(get_db)):
         if not db.query(User).filter(User.role == "admin").first():
             print("--- FIRST RUN: CREATING ADMIN ACCOUNT ---")
             db.add(User(username = os.getenv("ADMIN_USER", "admin"), password_hash = hash_password(os.getenv("ADMIN_PASS", "admin")), role = "admin", settings = {"first_run": True}))
+            db.commit()
+        # The AI's own account: a user like any other, holding what the primary user grants to AI as a whole (scope.py); no password anyone knows until one is set in User Management
+        if not db.query(User).filter(User.username == os.getenv("AI_USER", "aviary")).first():
+            db.add(User(username = os.getenv("AI_USER", "aviary"), password_hash = hash_password(uuid.uuid4().hex + uuid.uuid4().hex), role = "user", settings = {"kind": "ai"}))
             db.commit()
         # Themes
         if not db.query(Theme).first():
@@ -314,6 +319,8 @@ templates.env.globals.update(bridge_slots=lambda user: "".join(fn(user) for fn i
 
 SERVICES = {}   # name -> functions a tool or module offers the others (e.g. "agent": submit_run, run_status); looked up when used, so the order things load in does not matter
 def register_service(name: str, functions: dict): SERVICES[name] = functions
+scope.load()
+register_service("scope", scope.SERVICE)   # who may do what, the same for people and AI (scope.py)
 
 QUIET_PATHS = set()   # path prefixes whose successful GETs are left out of the access log: pages that poll every few seconds (registered by what polls)
 def quiet_log(prefix: str): QUIET_PATHS.add(prefix)
