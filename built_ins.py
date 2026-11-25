@@ -1014,6 +1014,7 @@ CHAT_VOICE_CSS = """
 # Captions: each segment's text is shown in a .cm-cap box above the footer as it starts playing; a segment that could not be spoken (no audio, or autoplay blocked) is shown marked. 
 # merge_running: an utterance that ends while a turn is still running (even before any audio) presses Stop like a barge-in, so a prompt split by a pause is answered once; the server's transcript verdict still decides.
 # A pushed reply whose autoplay copy would repeat speech already streamed as segments is stopped once and logged to the console.
+# The server may also say a line for the status (`cm-voice-say` {sid, text}) and stop what a chat is saying (`cm-voice-stop` {sid}: its Stop was pressed, or "stop" was said).
 # Mute (the speaker button, per chat and per browser, kept in localStorage): pressing it stops the current turn's speech and pauses a reply playing in that chat; while muted, streamed segments are skipped and pushed replies do not autoplay (their players still play when pressed). The turn itself keeps running - Stop is the chat's own button.
 # Raw string: the JS must reach the browser byte for byte.
 CHAT_VOICE_JS = r"""
@@ -1050,6 +1051,8 @@ window.cmVoice = window.cmVoice || (function(){
         if (q.dropped || d.last || MUTE[d.sid]) return;   // muted: the reply is still written in the chat, only its speech is skipped
         q.spoken = true; q.parts[d.seq] = d; playNext(d.sid);
     });
+    document.addEventListener('cm-voice-say', function(e){ var d = e.detail || {}; show(d.text || '', d.sid); });   // the server's word on the listening (not addressed, a voice sample kept ...), in the chat's status line
+    document.addEventListener('cm-voice-stop', function(e){ var d = e.detail || {}; silence(d.sid); if (P && P.sid === d.sid) P.els = []; });   // the chat's turn was stopped, or "stop" was said: what is being said of it stops, and nothing paused comes back
 
     // --- mute: per chat, per browser (a phone can be muted while the desktop speaks); muting also stops what is speaking now ---
     var MUTE = {};
@@ -1467,6 +1470,7 @@ class ChatManager:
         info_parts = []; tok_count = f'~{len(content_raw)//4}t' if self.show_info else ""
         if self.show_model and msg.get("model"): info_parts.append(UI.escape(str(msg["model"])))   # the whole name: what follows a colon tells one model from another as often as not
         if self.show_info and msg.get("prompt_tokens"): info_parts.append(f'{msg["prompt_tokens"]}+{msg.get("response_tokens",0)}t')
+        if msg.get("badge"): info_parts.append(UI.escape(str(msg["badge"])))   # a short word the module adds to a message (who a spoken message is most likely from, and how sure)
         meta_left = UI.escape(display) if not is_me else ""
         meta_right = " ".join(filter(None, [ts] + info_parts + ([tok_count] if tok_count else [])))
         edited = ' <span style="opacity:.5;font-size:.58rem">(edited)</span>' if msg.get("edited") else ""
