@@ -1194,7 +1194,7 @@ window.cmVoice = window.cmVoice || (function(){
         src.connect(hp); hp.connect(lp); lp.connect(merge, 0, 1); // channel 1: speech band, detection only
         var node = new AudioWorkletNode(ctx, 'cm-frames', {numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: 'explicit'});
         mute.gain.value = 0; merge.connect(node); node.connect(mute); mute.connect(ctx.destination);   // a silent sink keeps the worklet scheduled
-        node.port.onmessage = function(e){ frame(e.data[0], e.data[1]); };
+        node.port.onmessage = function(e){ if (M) frame(e.data[0], e.data[1]); };   // frames still queued after the mic was closed are dropped
         M = {stream: stream, ctx: ctx, rate: ctx.sampleRate, cal: frames(D.calib_ms), fs: 0, fn: 0, floor: -90, erl: 0, ern: 0};
         playing.forEach(route);
         return M;
@@ -1431,13 +1431,13 @@ class ChatManager:
     @property
     def CSS(self): return (CHAT_CSS + CHAT_VOICE_CSS + f""".cm-me .cm-bubble{{background:var(--rp-bubble-me-bg, {self.bubble_me_bg});border-color:var(--rp-bubble-me-border, {self.bubble_me_border});}}.cm-other .cm-bubble{{background:var(--rp-bubble-other-bg, {self.bubble_other_bg});border-color:var(--rp-bubble-other-border, {self.bubble_other_border});}}""")   # --rp-bubble-*: a person's bubble colours from a module's theme overrides (RP Server's Options), set on that module's app shell; this chat's own colours otherwise
 
-    def shell(self, sid, messages=None, user=None, header_html="", extra_footer="", sprites=None, viewer_name="", room_owner="", is_working=False, partial_content="", partial_thinking="", owns_conversation=False, stop_intent="", voice_opts=None):
+    def shell(self, sid, messages=None, user=None, header_html="", extra_footer="", sprites=None, viewer_name="", room_owner="", is_working=False, partial_content="", partial_thinking="", owns_conversation=False, stop_intent="", voice_opts=None, think=None):
         style_cls = f"cm-s-{self.view_style}"
         no_in_cls = " cm-no-input" if not self.input_enabled else ""
         vname = viewer_name or (user.username if user else "")
         msgs_html = self.render_messages(messages, vname, user, sprites, room_owner, owns_conversation) if messages is not None else '<div class="cm-empty">No messages yet.</div>'
         hdr = f'<div class="cm-header">{header_html}</div>' if header_html else ""
-        footer = self._footer_html(sid, extra_footer, voice_opts) if self.input_enabled or extra_footer else ""
+        footer = self._footer_html(sid, extra_footer, voice_opts, think) if self.input_enabled or extra_footer else ""
         if is_working: work_html = self.working_html(sid, stop_intent).replace(' hx-swap-oob="outerHTML"', '')
         else: work_html = f'<div id="cm-work-{sid}" class="cm-working"></div>'
         if partial_content or partial_thinking: stream_html = self.stream_content_html(sid, partial_content, partial_thinking).replace(' hx-swap-oob="innerHTML"', 'class="cm-stream"')
@@ -1508,10 +1508,11 @@ class ChatManager:
         cfg = UI.escape(json.dumps({"sid": sid, "intent": self.audio_intent, "branch": self.branch_id, "lvl": self.nesting_level, **{k: v for k, v in (voice_opts or {}).items() if v not in (None, "")}}))
         return f"""<button type="button" class="cm-qbtn cm-mic" data-cm-voice="{cfg}" onpointerdown="cmVoice.hold(this, event)" onpointerup="cmVoice.release(this)" onpointerleave="cmVoice.release(this)" onpointercancel="cmVoice.release(this)" oncontextmenu="return false" title="Hold to talk">&#x1F3A4;</button><button type="button" class="cm-qbtn cm-call" data-cm-voice="{cfg}" onpointerdown="cmVoice.toggleCall(this)" title="Call mode: talk hands-free; speaking over a reply interrupts it">&#x260E;</button><button type="button" class="cm-qbtn cm-hush" data-cm-sid="{sid}" onpointerdown="cmVoice.hush(this, event)" title="Stop speaking now and mute replies (the reply is still written); tap again to hear replies">&#x1F50A;</button><span class="cm-vad" id="cm-vad-{sid}"></span>"""
 
-    def _footer_html(self, sid, extra_footer="", voice_opts=None):
+    def _footer_html(self, sid, extra_footer="", voice_opts=None, think=None):
+        """think: None - the Think box adds thinking to one message when ticked; True/False - it shows the conversation's own setting, ticked or not, and every message sends its state ("0" from the hidden field, plus "1" when ticked)."""
         opts = []
         if self.stream_toggle: opts.append(f'<label class="cm-opt-lbl"><input type="checkbox" name="stream" value="1" checked> Stream</label>')
-        if self.think_toggle: opts.append(f'<label class="cm-opt-lbl"><input type="checkbox" name="think" value="1"> Think</label>')
+        if self.think_toggle: opts.append(f"""<label class="cm-opt-lbl" title="Let the model reason before it answers (models that can); the reasoning is shown folded above the answer">{'<input type="hidden" name="think" value="0">' if think is not None else ""}<input type="checkbox" name="think" value="1"{" checked" if think else ""}> Think</label>""")
         opts.append(f'<label class="cm-opt-lbl"><input type="checkbox" name="render_md" value="1" checked> Fmt</label>')
         if self.pin_enabled: opts.append(f'<button type="button" class="cm-qbtn cm-pin-on" data-cm-pin="{sid}" title="Pin to bottom">&#x25BC;</button>')
         opts.append(f"""<button type="button" class="cm-qbtn" onclick="var t=document.getElementById('cm-in-{sid}');if(t)cmCopyText(t.value)" title="Copy input">&#x2398;</button>""")
