@@ -835,13 +835,17 @@ class TabManager:
         _, html = await self.safe_render_content(request, state) # Routed through the internal safety wrapper
         return html
 
+    def _bar_oob(self, bar_html: str) -> str:
+        """The tab bar as an out-of-band swap of itself: it already carries tab_bar_id (UI.tab_bar puts the id on its outer wrapper), so it is marked in place rather than wrapped in a second element with the same id (I-169: the wrapped form left nested duplicate ids and an htmx error on every tab change)."""
+        return bar_html.replace(f'id="{self.tab_bar_id}"', f'id="{self.tab_bar_id}" hx-swap-oob="true"', 1) if f'id="{self.tab_bar_id}"' in bar_html else f'<div id="{self.tab_bar_id}" hx-swap-oob="outerHTML">{bar_html}</div>'
+
     async def _push(self, request, state = None, imr = None):
         if not state: state = await self._load(request)
         state = self.next_active(state)
         state, content_html = await self.safe_render_content(request, state) # Routed through the internal safety wrapper
         bar_html = await self.tab_bar_fn(state, self.tab_bar_id, self.intent_prefix, self.nesting_level, allow_new=self.allow_new, closable=self.closable, show_back=self.show_back)
         await self._save(request, state)
-        imr.oob(bar_html, self.tab_bar_id, swap="outerHTML")
+        imr.raw(self._bar_oob(bar_html))
         imr.oob(content_html, self.content_id)
         return imr
 
@@ -896,7 +900,7 @@ class TabManager:
                 if isinstance(state["tabs"][k], dict): state["tabs"][k]["order"] = i
         await self._save(request, state)
         bar_html = await self.tab_bar_fn(state, self.tab_bar_id, self.intent_prefix, self.nesting_level, allow_new=self.allow_new, closable=self.closable, show_back=self.show_back)
-        imr.oob(bar_html, self.tab_bar_id, swap="outerHTML")
+        imr.raw(self._bar_oob(bar_html))
         return imr
 
     def push_history(self, tab: dict, old_path: str):

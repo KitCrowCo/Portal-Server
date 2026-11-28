@@ -281,6 +281,8 @@ textarea.cm-input, textarea.module-select { min-height: 5rem; max-height: 50vh; 
 .row .module-select { margin:0; width:auto; }   /* inputs in a row sit on the row's line; .grow makes one take the remaining width */
 .row input[type=number].module-select { width:6rem; }
 .mono { font-family:var(--font-mono); overflow-wrap:anywhere; }
+.dim { color:var(--text_muted); }
+.tiny { font-size:.7rem; }
 /* SettingsGroup fields in a compact form: wrap the rendered fields in .settings-compact - label and control on one line, the hint under them (the renderer's inline spacing is overridden) */
 .settings-compact label { display:flex !important; flex-wrap:wrap; align-items:center; gap:.1rem .4rem; margin-bottom:.3rem !important; font-size:.75rem; }
 .settings-compact label > .module-select, .settings-compact label > select, .settings-compact label > input { width:auto !important; flex:1; min-width:7rem; margin:0; order:1; }
