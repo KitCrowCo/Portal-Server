@@ -42,3 +42,9 @@ The server is designed to work identically on mobile and desktop — there's no 
 If something in a module is unclear, most modules include their own help text near the feature in question (look for a `?` icon). For server-level administration questions, see the Control Panel sections directly — most have inline explanations.
 
 If you're technically inclined and want to understand *why* things work the way they do, or you're thinking about writing your own module, see [[Information/about|About This Server]] and the project's developer documentation.
+
+## Further Guides
+
+- [[Information/wireguard|Reaching your Portal Server from outside]] - private access from your phone and laptop with WireGuard, nothing shown to the public internet.
+- [[Information/vaultwarden|Passwords at home]] - a household password manager on your own machine.
+- [[Information/primary_ai|Your primary AI]] - one assistant with its own name, memory and wake word that grows with you (needs Corvid and Aviary).
