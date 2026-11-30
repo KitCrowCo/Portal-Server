@@ -2005,11 +2005,12 @@ def as_name_list(v) -> list:
 class SettingField:
     """type "checklist": a tick list stored as a list of names; options are (value, label, hint, group). invert=True stores what is NOT ticked, so anything added to the options later starts ticked.
     type "combo": a text input that suggests its options while still taking any typed value.
+    type "lines": a list of plain texts, edited one per line (no JSON quoting); stored as a list of the non-empty lines.
     section: fields sharing a section name are drawn together, folded under that name, where the first of them stands (advanced ones stay under Advanced).
     thumb_url (type "items"): fn(rel) -> the address of a small picture of that file; picture files in the tree then show one, loaded only when its folder is open."""
     def __init__(self, name, label, type="text", default=None, options=None, hint="", hx_intent=None, hx_target=None, step=None, min=None, max=None, advanced=False, hx_get = None, invert=False, section="", thumb_url=None):
         self.name, self.label, self.type, self.invert = name, label, type, invert
-        self.default = default if default is not None else ({} if type == "json" else [] if type == "checklist" else "")
+        self.default = default if default is not None else ({} if type == "json" else [] if type in ("checklist", "lines") else "")
         self.hx_intent = hx_intent
         self.options, self.hint, self.hx_get, self.hx_target = options if options is not None else [], hint, hx_get, hx_target
         self.step = step if step is not None else ("any" if (isinstance(default, float) or default is None) else 1)
@@ -2064,6 +2065,8 @@ class SettingsGroup:
                     v = float(raw) if raw not in (None, "") else f.default
                     data[f.name] = int(v) if f.step == 1 else v
                 except Exception: data[f.name] = f.default
+            elif f.type == "lines":   # a list of plain texts, one per line: no quotes or brackets to type
+                data[f.name] = raw if isinstance(raw, list) else [x.strip() for x in str(raw).splitlines() if x.strip()] if raw is not None else f.default
             elif f.type in ("json", "items"):
                 if isinstance(raw, (dict, list)): data[f.name] = raw
                 elif raw and raw.strip():
@@ -2091,6 +2094,9 @@ class SettingsGroup:
             return f'<label style="display:block;margin-bottom:1rem">{html.escape(f.label)}{hint}<input type="number" name="{fname}" value="{val if val is not None else ""}"{attrs} class="module-select" style="width:100%"{hx_attr}></label>'
         if f.type == "checkbox":
             return f'<label style="display:block;margin-bottom:1rem"><input type="checkbox" name="{fname}" value="1" {"checked" if val else ""}{hx_attr}> {html.escape(f.label)}{hint}</label>'
+        if f.type == "lines":
+            items = val if isinstance(val, list) else [x for x in str(val or "").splitlines() if x.strip()]
+            return f"""<label style="display:block;margin-bottom:1rem">{html.escape(f.label)} <span style="font-size:.6rem;color:var(--text_muted)">(one per line)</span>{hint}<textarea name="{fname}"{hx_attr} class="cm-input" style="width:100%" rows="{max(3, len(items) + 1)}">{html.escape(chr(10).join(map(str, items)))}</textarea></label>"""
         if f.type == "json":
             val_str = json.dumps(val, indent=2) if isinstance(val, (dict, list)) else str(val)   # a list is JSON as much as an object is: shown the way it is parsed back
             return f'<label style="display:block;margin-bottom:1rem">{html.escape(f.label)}{hint}<textarea name="{fname}"{hx_attr} class="cm-input" style="width:100%;font-family:monospace" rows="4">{html.escape(val_str)}</textarea></label>'
