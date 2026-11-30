@@ -72,6 +72,7 @@ _REFRESH_THREAD_LOCK = threading.Lock()
 # All Data goes here
 os.makedirs("./data", exist_ok=True)
 os.makedirs("./data/_common", exist_ok=True)
+os.makedirs("./data/_users", exist_ok=True)   # every account's own file store, one folder per account (people and AI alike), apart from any module or tool
 INFO_SRC = pathlib.Path("./core_files/static/information")
 INFO_DST = pathlib.Path("./data/_common/Information")
 
