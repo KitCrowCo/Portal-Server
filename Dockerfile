@@ -52,8 +52,6 @@ ENTRYPOINT ["docker-entrypoint.sh"]
 
 # Note: only the LAST CMD runs. Setup scripts should be called from start.sh or entrypoint.
 # Tee to /tmp/server.log so the Dev Studio debug panel can read it.
-#CMD ["sh", "-c", ". /app/scripts/setup_vapid.sh 2>/dev/null || true; uvicorn core_files.main:app --host 0.0.0.0 --port 8000 --reload 2>&1 | tee /tmp/server.log"]
-
 # The commands after --reload are for giving docker logs a pipe to view remotely
 # --reload-dir: only the code folders restart the portal. Without it every .py file written anywhere under /app restarts it - a git pull of code checkouts under data/ (Kimi, Git Manager), an upload - cutting off running passes and making drawn file trees stale.
 CMD ["sh", "-c", "uvicorn core_files.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir core_files --reload-dir modules --reload-dir tools 2>&1 | tee /tmp/server.log"]
