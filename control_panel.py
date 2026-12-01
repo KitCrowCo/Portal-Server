@@ -1,5 +1,4 @@
 # backend/control_panel.py
-import asyncio
 import json
 import os
 import re
@@ -15,6 +14,7 @@ from .models import User, Notification, Theme, UIString, ServerState
 from .auth import hash_password, verify_password, get_current_user
 from .style import UI, DEFAULT_THEMES, get_module_default_theme, set_module_default_theme
 from .ws_manager import manager as ws_manager
+from . import notify
 from .state import set_state, get_state, clear_state, resolve_theme_full
 
 # Set this way so that everything matches main.py
@@ -36,14 +36,28 @@ def _select(name, options_html, extra_style=""): return f'<select name="{name}" 
 
 def _valid_folder(base_dir, name): return os.path.isdir(os.path.join(base_dir, name)) and re.fullmatch(r"^(?![\._])[a-zA-Z0-9\-_ ]+$", name) #True if name is a loadable module/tool - not hidden, not __pycache__, matches identifier pattern.
 
-def try_send_ws(notification: Notification):
-    payload = {"type": "broadcast", "title": notification.title, "message": notification.message, "payload": json.loads(notification.payload or "{}")}
-    try:
-        if notification.recipient and notification.recipient != "all": asyncio.create_task(ws_manager.send_personal_message(payload, notification.recipient))
-        else: asyncio.create_task(ws_manager.broadcast(payload))
-        return True
-    except Exception:
-        return False
+def _recipients(db, recipient: str) -> Optional[list]:
+    """The usernames a notification goes to: None for everyone, else the user named or every user of a role ("role:<role>")."""
+    if not recipient or recipient == "all": return None
+    if recipient.startswith("role:"): return [u.username for u in db.query(User).filter(User.role == recipient[5:]).all()]
+    return [recipient]
+
+async def deliver(db, n: Notification) -> str:
+    """One notification out both ways: to every open page of its recipients (WebSocket, shown in the page) and as a push to every device of theirs that turned notifications on (Control Panel > My Notifications). Answers what happened, failures included."""
+    payload, who = {"type": "notification", "title": n.title, "body": n.message, "url": "/"}, _recipients(db, n.recipient)
+    notify.LAST_ERRORS.clear()
+    if who is None:
+        await ws_manager.broadcast(payload)
+        pushed = await notify.broadcast_push(n.title, n.message, "/")
+    else:
+        pushed = 0
+        for u in who:
+            await ws_manager.send_personal_message(payload, u)
+            pushed += await notify.send_push(u, n.title, n.message, "/")
+    n.sent = True
+    db.commit()
+    why = " | ".join(notify.LAST_ERRORS)
+    return f"""Shown on any open page of {n.recipient or "all"}; pushed to {pushed} device(s).{" Failed: " + why if why else ""}{" No device of theirs has notifications on: each person turns them on in Control Panel > My Notifications, on each phone or computer." if not pushed and not why else ""}"""
 
 # --- Main shell ---
 
@@ -53,7 +67,7 @@ async def control_panel_main(request: Request, user=Depends(get_current_user)):
     if not user: raise HTTPException(403)
     themes_options = "".join(f"""<option value="{k}"{" selected" if user.custom_theme == v else ""}>{v["name"]}</option>""" for k, v in DEFAULT_THEMES.items()) + _saved_options(await _saved_themes(request), user.custom_theme)
     nav_items = []
-    nav_items += [("Identity", f"{_pre}/account"), ("Appearance", f"{_pre}/appearance")]
+    nav_items += [("Identity", f"{_pre}/account"), ("Appearance", f"{_pre}/appearance"), ("My Notifications", f"{_pre}/my-notifications")]
     if user.role == "admin": nav_items += [("User Management", f"{_pre}/users"), ("Notifications", f"{_pre}/notifications"), ("Module Access", f"{_pre}/module-access"), ("External Links", f"{_pre}/ext-links"), ("Server Theme", f"{_pre}/theme/server-default")]
     nav_html = "".join(f'<button type="button" hx-get="{url}" hx-target="#cp-content" hx-swap="innerHTML" class="nav-link" style="background:none; border:none; text-align:left; width:100%; padding:0.35rem 0.5rem; cursor:pointer;">{label}</button>' for label, url in nav_items)
     tools_dir = [[json.dumps({'type':'_portal_open_tab', 'path':f'/tool/{f}/', 'label':f.replace("_", " ").title(), 'id':f.replace("_", "-")}), f.replace("_", " ").title()]  for f in sorted(os.listdir("tools")) if _valid_folder("tools", f)]
@@ -275,24 +289,38 @@ def cp_notifications_fragment(db=Depends(get_db), user=Depends(get_current_user)
     <div style="border:var(--border-thick) solid var(--border);border-radius:var(--radius);overflow:hidden;max-height:38rem;overflow-y:auto;">{history}</div>""")
 
 @router.post("/notify", response_class=HTMLResponse)
-def cp_notify(recipient: str = Form("all"), recipient_role: str = Form(""), title: str = Form(...), message: str = Form(...), db=Depends(get_db), user=Depends(get_current_user)):
+async def cp_notify(recipient: str = Form("all"), recipient_role: str = Form(""), title: str = Form(...), message: str = Form(...), db=Depends(get_db), user=Depends(get_current_user)):
     if user.role != "admin": return HTMLResponse("Unauthorized")
-    effective = f"role:{recipient_role}" if recipient_role else (recipient or "all")
-    n = Notification(recipient=effective, title=title, message=message, payload="{}")
+    n = Notification(recipient=f"role:{recipient_role}" if recipient_role else (recipient or "all"), title=title, message=message, payload="{}")
     db.add(n)
     db.commit()
-    if try_send_ws(n): n.sent = True; db.commit()
-    return HTMLResponse(f"<span style='color:var(--accent);'>&#x2713; Sent to {effective}.</span>")
+    return HTMLResponse(f"""<span style="color:var(--accent);">{UI.escape(await deliver(db, n))}</span>""")
 
 @router.post("/notifications/push", response_class=HTMLResponse)
 async def cp_notifications_push(request: Request, db=Depends(get_db), user=Depends(get_current_user)):
     if user.role != "admin": return HTMLResponse("Unauthorized")
-    form = dict(await request.form())
-    nid  = form.get("id")
-    if nid:
-        n = db.query(Notification).filter(Notification.id == int(nid)).first()
-        if n and try_send_ws(n): n.sent = True; db.commit()
-    return HTMLResponse("<span style='color:var(--accent);'>&#x2713; Re-pushed.</span>")
+    nid = dict(await request.form()).get("id")
+    n = db.query(Notification).filter(Notification.id == int(nid)).first() if nid else None
+    if not n: return HTMLResponse("No such notification.")
+    return HTMLResponse(f"""<span style="color:var(--accent);">{UI.escape(await deliver(db, n))}</span>""")
+
+# --- My Notifications (every user): this device turned on or off, and a test ---
+
+@router.get("/my-notifications", response_class=HTMLResponse)
+def cp_my_notifications(db=Depends(get_db), user=Depends(get_current_user)):
+    count = db.query(notify.PushSubscription).filter(notify.PushSubscription.username == user.username).count()
+    return HTMLResponse(f"""<h3 style="margin-top:0;">My Notifications</h3>
+    <div class="glass" style="padding:1rem;border-radius:var(--radius);display:flex;flex-direction:column;gap:0.7rem;">
+      <p style="margin:0;font-size:0.85rem;">Notifications are turned on per device: on each phone or computer you want them on, open this page there and press <b>Turn on for this device</b>. On an iPhone or iPad the portal must be added to the home screen first (Share &gt; Add to Home Screen), then opened from there.</p>
+      <p style="margin:0;font-size:0.8rem;color:var(--text_muted);">Devices with notifications on for {UI.escape(user.username)}: {count}. <span id="push-here">This device: checking ...</span></p>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+        <button type="button" class="button" onclick="PortalPush.on(this)" title="Asks this browser for permission and registers this device (a click, not pointerdown: browsers only allow the permission question from a click)">Turn on for this device</button>
+        <button type="button" class="button" onclick="PortalPush.off(this)">Turn off for this device</button>
+        <button type="button" class="button" hx-post="/push/test" hx-target="#push-result">Send me a test</button>
+      </div>
+      <div id="push-result" style="font-size:0.8rem;min-height:1.2rem;"></div>
+      <details style="font-size:0.75rem;color:var(--text_muted);"><summary>How it travels</summary>A notification is encrypted for your device before it leaves this server, then passes through your browser maker's push service (Google for Chrome and Android, Mozilla for Firefox, Apple for Safari): they can see that something was sent to your device and when, not what it says. A page of the portal that is open shows it inside the page without any outside service.</details>
+    </div><script>PortalPush.show('push-here');</script>""")
 
 # --- External Links ---
 

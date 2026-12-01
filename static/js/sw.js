@@ -31,8 +31,19 @@ self.addEventListener('fetch', e => {
 
 self.addEventListener('push', e => {
     const data = e.data ? e.data.json() : {title: 'Portal', body: 'Notification'};
-    e.waitUntil(self.registration.showNotification(data.title, {
-        body: data.body,
-        icon: '/static/icon-512.png'
+    e.waitUntil(self.registration.showNotification(data.title || 'Portal', {
+        body: data.body || '',
+        icon: data.icon || '/static/icon-192.png',
+        badge: '/static/icon-192.png',
+        data: {url: data.url || '/'}
+    }));
+});
+
+self.addEventListener('notificationclick', e => {   // a pressed notification brings an open portal window forward (or opens one) at the notification's page
+    e.notification.close();
+    const url = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin).href;
+    e.waitUntil(clients.matchAll({type: 'window', includeUncontrolled: true}).then(ws => {
+        const w = ws.find(c => c.url.startsWith(self.location.origin));
+        return w ? w.focus().then(f => (f && f.url !== url && 'navigate' in f) ? f.navigate(url) : f) : clients.openWindow(url);
     }));
 });

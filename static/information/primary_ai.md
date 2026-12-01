@@ -31,7 +31,8 @@ Tessa > Tessa > *Who Tessa is: identity and the modes it can answer in* > the id
 Tessa > Tessa > *Who answers for it* > the *main* role > pin the model.
 - Choose for the long term: memories, adapters and drafts are tied to one model family. Changing family later means retraining adapters.
 - Speed matters more than size for talking: about 7 tokens per second is roughly reading speed. A larger model can sit behind it as an agent or sub-task.
-- Pictures you attach are read by the *eyes* role (any model that can see) and passed on as text, so the base model does not need vision.
+- Pictures you attach are read by the *eyes* role (any model that can see) and passed on as text, so the base model does not need vision. For the base model to see pictures itself, a model file alone is not enough: it needs its projector file beside it (Settings > Models > the model > *Look for its projector*, then *Fetch*); then Settings > Models lists it with vision.
+- Several things at once (its stream, a knowledge pass, an agent run), all with the same model: put the model in a pool (Settings > Operations > Resource pools) and set that member's *requests at once* (start with 4). Each request gets its own share of the context window, so give each the window it needs (a 50 000-token stream and three 16 000-token side tasks is about 100 000 in all). Asio > Now shows every stream's speed: more at once is more work done in total, but each stream is somewhat slower.
 
 ## 4. Standing texts
 Tessa > Tessa > *Contexts and skills it can be given*: write a context about you (work, how you like answers, what to never do). Then *How it answers now* > *System prompt, part 2: contexts*: tick it.
@@ -44,7 +45,7 @@ Tessa > Tessa > *Contexts and skills it can be given*: write a context about you
 5. Add to the memory: Kimi > Add and sync (files, notes, exports of past chats). Start small; check what it finds (Kimi > Ask) before adding a lot.
 
 ## 6. Draft model (faster answers)
-1. Put a small model **of the same family** (same vocabulary; usually the 0.5-2B sibling of the base model) into the machine's text models (Settings > Models, or Settings > Machines > *Download a model file onto a machine*).
+1. Put a small model **of the same family** (same vocabulary; usually the 0.5-2B sibling of the base model) into the machine's text models (Settings > Models: copy one there, or *Download a model file onto a machine*).
 2. Identity > *Draft model*: its file name.
 3. Every turn of the stream is now drafted. The machine plans memory for both models. A machine that cannot take a draft answers without it.
 4. Check it helps: Asio > Now shows the speed while it streams. If the speed drops, the draft guesses badly for your use: clear the field.

@@ -255,10 +255,25 @@ const IB = (() => {
         return false;
     }
     // -- WebSocket Processing --
+    // -- Notifications shown in the page --
+    function _toast(title, body, url) {
+        let box = document.getElementById('im-toasts');
+        if (!box) { box = document.createElement('div'); box.id = 'im-toasts'; box.style.cssText = 'position:fixed;right:0.8rem;bottom:0.8rem;z-index:9999;display:flex;flex-direction:column;gap:0.4rem;max-width:min(24rem,90vw);'; document.body.appendChild(box); }
+        const t = document.createElement('div');
+        t.className = 'glass';
+        t.style.cssText = 'padding:0.6rem 0.8rem;border-radius:var(--radius);border:var(--border-thick) solid var(--accent);background:var(--bg);color:var(--text);font-size:0.85rem;cursor:pointer;box-shadow:0 0.2rem 0.8rem rgba(0,0,0,0.3);';
+        const b = document.createElement('b'); b.textContent = title || 'Notification';
+        const m = document.createElement('div'); m.textContent = body || ''; m.style.cssText = 'white-space:pre-wrap;margin-top:0.2rem;';
+        t.append(b, m);
+        t.addEventListener('pointerdown', () => { t.remove(); if (url && url !== '/' && url !== location.pathname) location.href = url; });
+        box.appendChild(t);
+        setTimeout(() => t.remove(), 15000);
+    }
     function wsHandler(raw) {
         let d;
         try {
             d = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            if (d && (d.type === 'notification' || d.type === 'broadcast')) { _toast(d.title, d.body || d.message, d.url); return; }   // a notification while this page is open: shown in the page (the device's own notification comes from the push)
             if (typeof d === 'string' || !d || !d.t) { _processOOB(raw); return; }
         } catch (e) { _processOOB(raw); return; }
 
