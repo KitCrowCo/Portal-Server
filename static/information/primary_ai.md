@@ -10,25 +10,26 @@ Three layers, each set in its own place:
 
 | Layer | What it is | Changes | Where |
 |-|-|-|-|
-| **Who it is** (identity) | its name, its account, its way of answering, its own core blocks, its memory, its adapters | rarely: it is the same someone over time | <AI> > <AI> > *Who <AI> is* |
+| **Who it is** (identity) | its name, its account, its way of answering, its own core blocks, its memory, its adapters, its own voice | rarely: it is the same someone over time | <AI> > <AI> > *Who <AI> is* |
 | **What it may reach** | as a portal user, of its own, what you share with it, work it starts | when you decide to trust it with more or less | <AI> > <AI> > *What <AI> may reach* |
 | **How each turn runs** (operations) | context window, requests at once, context memory precision, thinking, draft model, which machine | every turn: decided when it runs, within what you set | <AI> > <AI> > *How it answers now* > *Operations*; *Who answers for it* |
 
-- **Account:** the AI is a user of the portal, of kind *ai*. One account per identity: its stream, its own space and its reach belong to that account. Nobody logs in as it; the portal acts as it.
-- **Aviary** (the shipped identity `aviary`, account `aviary`): the engine's own account. It runs operations (where work goes, requests at once, priorities) and is not a conversation partner. Your AI is a separate identity with its own account.
+- **Account:** the AI is a user of the portal like a person, trusted by degrees: a user is a user, whoever acts through it. What differs is the medium (tools and text instead of a screen), not the access: every action goes through the same user scope as a person's. One account per identity, its own: its stream, its own space and its reach belong to it. It never gets a person's password, yours least of all; if it should ever log in, it gets a password of its own.
+- **Tools are not who it is:** eyes or ears of a model that is not its own are another AI's output it reads; skills are reference guides it may consult; a voice it puts on in one conversation is an imitation, not its own voice.
+- **Aviary** (the shipped identity `aviary`, account `aviary`): an AI user for the engine's own work, given the same triggers (placing work, priorities) a person could be given, only as far as you grant them. Not a conversation partner. Your AI is a separate identity with its own account.
 - **Stream:** its one conversation. Every device, every day, the same stream. A turn is given today's part of it (Tessa's day); the stream keeps everything.
 
 ## 1. Its account
-1. Settings > Users and scopes > *Who may do what - people and AI alike* > the row under *Accounts and their sub-users*: type its name (for example the name you will give it), kind **ai**, *Make the account*. It is made with no password anyone knows and with no grants.
-   - An account you already made in User Management works too: in the same panel's *Accounts and their sub-users* table, set its *kind* to **ai**. A password set there lets anyone who knows it log in as the AI: change it to something long and unrecorded if you do not want that.
+1. Settings > Users and scopes > *Who may do what - people and AI alike* > the row under *Accounts and their sub-users*: its name (for example the name you will give it), a password of its own if it should ever log in (optional), *Make the account*. It starts with no grants, like any new user. An account made in User Management works the same.
 2. Anyone besides you who should talk with it: the grant *use* on `ai:<account>` (same panel, *Grants*).
 
 ## 2. Who it is
 <AI> > <AI> > *Who <AI> is: identity and the modes it can answer in* > *Identities* > **Your AI** > *Open*:
 - *Name*, *Who this is*: the face, its views and titles take the name from then on.
-- *Its account*: the account from step 1. Changing it later starts a new stream for the new account (the old stream file stays in Corvid's data, `streams/stream-<old account>.json`).
+- *Its account*: the account from step 1 (a primary user's account is never offered: an AI does not act as its owner). Changing it later starts a new stream for the new account (the old stream file stays in Corvid's data, `streams/stream-<old account>.json`).
 - *Its way of answering (a mode)*: leave empty. The face's own pipeline (Chat turn) has its tools, its blocks and its memory.
-- *Its long-term memory*: the knowledge group (step 5). A name not made yet is kept; the stream says so above its messages and answers without it until the group exists.
+- *Its own voice*: the name Lyrebird lists for it (clone:<name>, a trained voice); *How its voice is made*: the program, the reference or training, the settings, so it can be made again. Every conversation of it speaks with this voice unless that conversation puts on another; which machine speaks is chosen per conversation.
+- *Its long-term memory*: the knowledge group (step 6). A name not made yet is kept; the stream says so above its messages and answers without it until the group exists.
 - *LoRAs built for it*: file names, one a line (step 7). Same as memory: a name no machine holds yet is kept and left out.
 - *Notes*: why this model, what changed. You will want it later.
 - *Save as mine*.
@@ -81,7 +82,7 @@ How much of the stream the page shows (default 200 messages) and how many of tod
 4. Find its threshold with the lab's *Wake word scores*: say it a few times, and say other things, and pick a level between.
 
 ## Ready check
-- [ ] Its own account made (kind ai); others who may talk with it granted *use*
+- [ ] Its own account made; others who may talk with it granted *use*
 - [ ] Identity named, its account picked, notes written
 - [ ] Its reach set, part by part
 - [ ] Base model or pool in *Who answers for it*

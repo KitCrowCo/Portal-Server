@@ -53,17 +53,17 @@ def set_kind(by: str, name: str, k: str):
         db.commit()
     ACCOUNTS["t"] = 0.0
 
-def make_account(by: str, name: str, k: str = "ai", role: str = "user") -> str:
-    """A new portal account made for a module (an AI identity, a household member's profile): checked here, not in the module. A primary user may make any; any other account may not make accounts. It starts with no password anyone knows (an AI account is acted as by the portal, never logged into) and with no grants: what it may do is granted afterwards like for any account. Returns its name."""
+def make_account(by: str, name: str, password: str = "", role: str = "user") -> str:
+    """A new portal account made for a module (an AI identity, a household member's profile): checked here, not in the module. A primary user may make any; any other account may not make accounts. A user is a user whoever acts through it, a person or an AI: the account gets its own password when one is given (its own trust signifier, never another account's), otherwise one nobody knows (acted as through the portal only, until a password is set in User Management). It starts with no grants. Returns its name."""
     if not admin(by): raise PermissionError(f"{by} may not make portal accounts")
-    if k not in ("person", "ai") or role not in ("user", "guest"): raise ValueError("kind is person or ai; role is user or guest (a primary user is made in User Management)")
+    if role not in ("user", "guest"): raise ValueError("role is user or guest (a primary user is made in User Management)")
     if not (name := name.strip()) or any(c in name for c in "/:*?"): raise ValueError("an account name is needed, without / : * ?")
     from .database import SessionLocal
     from .models import User
     from .auth import hash_password
     with SessionLocal() as db:
         if db.query(User).filter(User.username == name).first(): raise ValueError(f"there is already an account {name}")
-        db.add(User(username=name, password_hash=hash_password(uuid.uuid4().hex + uuid.uuid4().hex), role=role, settings={"kind": k, "made_by": by}))
+        db.add(User(username=name, password_hash=hash_password(password or uuid.uuid4().hex + uuid.uuid4().hex), role=role, settings={"made_by": by}))
         db.commit()
     ACCOUNTS["t"] = 0.0
     return name
