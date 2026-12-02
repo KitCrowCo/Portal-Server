@@ -48,3 +48,4 @@ If you're technically inclined and want to understand *why* things work the way 
 - [[Information/wireguard|Reaching your Portal Server from outside]] - private access from your phone and laptop with WireGuard, nothing shown to the public internet.
 - [[Information/vaultwarden|Passwords at home]] - a household password manager on your own machine.
 - [[Information/primary_ai|Your primary AI]] - one assistant with its own name, memory and wake word that grows with you (needs Corvid and Aviary).
+- [[Information/projects_with_ai|Running projects with your AI]] - one tree of everything you work on, planned in small steps with your AI, picked up again after days away (needs Muninn, Corvid and Aviary).
