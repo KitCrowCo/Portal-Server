@@ -29,21 +29,20 @@ Your AI reads all of it and proposes changes; you own it and decide. An example 
    - The issue board on the project's page gets one column per state.
    - The AI may set only these.
    - Without the line, the states are open, built, test, proposal, done (made for software issues).
-4. **What your AI may do here: its mask.** In the same file, under `"masks"`, add one for the AI's account (Settings > Users and scopes lists the AI accounts; Tessa's is `aviary` unless you named it otherwise):
+4. **What your AI may do here: its mask.** In the same file, under `"masks"`, add one for the AI's own account (the one in Tessa > Tessa > *Who Tessa is* > the identity > *Its account*; empty there means `aviary`). Here it is `Tessa`; use yours:
    ```json
-   "masks": {"ai:aviary": {"read": ["*"], "write": ["*"], "how": "propose", "direct": ["tessa/*", "LOG.md", "*/LOG.md"]}}
+   "masks": {"ai:Tessa": {"read": ["*"], "write": ["*"], "how": "propose", "direct": ["tessa/*", "LOG.md", "*/LOG.md"]}}
    ```
    - **read / write:** the files it may see and change; `*` matches any path, folders included.
    - **how "propose":** a change is kept as a proposal you answer on the project's page (*Proposals (N)*: Accept or Decline). "direct" would write at once.
    - **direct:** files it writes at once even so. Here: its own notes and every LOG, so keeping the log never waits on you.
    - Save. *Who sees what*, on the page, now shows it.
    - Widen it as trust grows: putting `"*/PLAN.md"` into direct lets it mark steps done itself. Narrow it the same way.
-5. **Let the AI reach projects.** Tessa > Tessa > *What Tessa may reach (its account; ...)* > *Projects*: open (every project whose mask lets it in), or only this one.
-   - Under *Files* in the same panel, the space *Shared files* (the portal's data/_common) lets it read this guide and the other information pages (Information/...).
-   - Its changes there are proposals too.
-6. **Let it answer with its tools.** Tessa > Tessa > *How it answers now (values for its stream)* > *Tools and files: whose reach*: its own account. Without this, it answers from the conversation alone.
+5. **Let the AI reach projects.** Tessa > Tessa > *What Tessa may reach: as a portal user, of its own, what you share, and work it starts* > *What you share with it* > *Projects*: open (every project whose mask lets it in), or only this one. *Save*.
+   - Under *As a portal user* > *The portal's shared files* in the same panel, the space *Shared files* (the portal's data/_common) lets it read this guide and the other information pages (Information/...). Its changes there are proposals too.
+6. **Its tools come with its account.** Its stream answers with its own account's reach: nothing to set. (*Tools and files: whose reach* under *How it answers now* > Advanced is only for another account, or `none` for plain answers.)
 7. **Check.** In its stream: "List the projects you can reach and the files in Projects." It should name your files.
-   - It answers without them: steps 5 and 6.
+   - It answers without them: step 5, and *Tools (pipelines)* under *As a portal user* in the same panel.
    - It says the project refused it: step 4, the account's name in the mask.
 
 ## Part 2. Telling the AI how projects are run here
@@ -57,8 +56,8 @@ Your AI needs, every turn, a short standing text: where projects live, what to r
    - to propose a fix when a guide no longer matches what you see.
 
    The example's version is `data/_tools/aviary/library/context/tessa-projects.json` in the example zip.
-2. **Put it before the AI.** Tessa > Collab > *Context blocks for Tessa's stream (by level, in order)*: add it at the system level, after the AI's own text.
-3. **Keep the set-up.** Same panel: *Keep these blocks as an assembly (to use whole elsewhere)*, with a name such as `tessa-standard`. It is a saved state to come back to after trying changes.
+2. **Put it before the AI.** Tessa > Collab > *Context blocks: Tessa's own (in every use) and this stream's*: add it at the system level, *its own (every use of Tessa)*, after its core text. It is then part of Tessa wherever Tessa works, not only in the stream.
+3. **A state to come back to.** Its own blocks are part of the identity: the library keeps the identity as it was before each change (the count shows beside it in Tessa > Tessa > *Who Tessa is*). For the stream's own set, the same panel's *Keep these blocks as an assembly (to use whole elsewhere)*, with a name such as `tessa-standard`.
 
 ## Part 3. Building the method with the AI
 The method is written together, in a conversation, so it is in your words and the AI has done it once.

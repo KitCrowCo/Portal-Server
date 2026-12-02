@@ -1,82 +1,100 @@
 # Your primary AI - one assistant that grows with you
-**What you get:** one AI on your Portal Server that is always the same "someone": one conversation stream that is never wiped, a name you choose, a long-term memory, and (later) adapters trained on how you work. Like a personal Jarvis, running on your own machines.
+**What you get:** one AI on your Portal Server that is always the same "someone": its own account, one conversation stream that is never wiped, a name you choose, its own core texts, a long-term memory, and (later) adapters trained on how you work. It runs on your own machines.
 **Needs first:** Corvid and Aviary installed, at least one machine (Magpie) with a chat model, Kimi working (for memory).
 **Skip if:** you only want plain chat - Corvid > Chat is enough.
 
-See also [[Information/getting_started|Getting Started]]. Names used here: the face starts as **Tessa** (Corvid > Tessa) and takes your AI's name once you name it (step 2); this guide says Tessa for it. Screens are named Face > View > Panel title, fields by their label.
+See also [[Information/getting_started|Getting Started]] and [[Information/projects_with_ai|Projects with your AI]]. Names used here: the AI's face is shipped as Tessa and shows your AI's name everywhere once you name it (before that: *Your AI*); this guide writes **<AI>** for that name. Screens are named Face > View > Panel title, fields by their label.
 
 ## How it fits together
-- **Account** - the AI is a user of the portal (an AI account). What it may see and do is set like any user's.
-- **Identity** - who it is over time: its name, the model it answers with, how it answers (a *mode*), its memory, its adapters, its draft model.
-- **Stream** - its one conversation. Every device, every day, the same stream. A turn is given the latest part of it (you choose how much); the stream keeps everything.
-- **What it grows with** (each optional, add any time):
+Three layers, each set in its own place:
 
-| Part | What it does | Ready now? |
-|-|-|-|
-| Contexts and skills | Standing texts it is always given (who you are, how you like answers) | yes |
-| Memory (a knowledge group) | What it keeps between conversations, found again by meaning | yes, through a mode (step 5) |
-| Draft model | A small model that guesses ahead so answers come faster | yes (step 6) |
-| LoRA adapters | Small trained add-ons to the model: your style, your vocabulary | applying yes; training not yet in the portal (step 7) |
-| Wake word | Wakes when you say its name | yes: trained on your own machine (step 8) |
+| Layer | What it is | Changes | Where |
+|-|-|-|-|
+| **Who it is** (identity) | its name, its account, its way of answering, its own core blocks, its memory, its adapters | rarely: it is the same someone over time | <AI> > <AI> > *Who <AI> is* |
+| **What it may reach** | as a portal user, of its own, what you share with it, work it starts | when you decide to trust it with more or less | <AI> > <AI> > *What <AI> may reach* |
+| **How each turn runs** (operations) | context window, requests at once, context memory precision, thinking, draft model, which machine | every turn: decided when it runs, within what you set | <AI> > <AI> > *How it answers now* > *Operations*; *Who answers for it* |
 
-## 1. Its account and reach
-1. In the shared `.env`, `AI_USER` names the AI account (empty: `aviary`).
-2. Settings > Users and scopes > *What AI may reach (by account)*: what files, tools and projects it may use. Default for the owner's AI: everything a user would reach plus AI-general files; narrow it by tools, skills or folders if you want.
-3. Anyone else who should talk with it needs the grant *use* on `ai:<account>` (same screen). People who should not share your AI get their own AI account with their own reach (Athena).
+- **Account:** the AI is a user of the portal, of kind *ai*. One account per identity: its stream, its own space and its reach belong to that account. Nobody logs in as it; the portal acts as it.
+- **Aviary** (the shipped identity `aviary`, account `aviary`): the engine's own account. It runs operations (where work goes, requests at once, priorities) and is not a conversation partner. Your AI is a separate identity with its own account.
+- **Stream:** its one conversation. Every device, every day, the same stream. A turn is given today's part of it (Tessa's day); the stream keeps everything.
 
-## 2. Name it
-Tessa > Tessa > *Who Tessa is: identity and the modes it can answer in* > the identity > *Name* and *Who this is*. The face, its views and its standing words take that name from then on. Write down in *Notes* why you chose its model; you will want that later.
+## 1. Its account
+1. Settings > Users and scopes > *Who may do what - people and AI alike* > the row under *Accounts and their sub-users*: type its name (for example the name you will give it), kind **ai**, *Make the account*. It is made with no password anyone knows and with no grants.
+   - An account you already made in User Management works too: in the same panel's *Accounts and their sub-users* table, set its *kind* to **ai**. A password set there lets anyone who knows it log in as the AI: change it to something long and unrecorded if you do not want that.
+2. Anyone besides you who should talk with it: the grant *use* on `ai:<account>` (same panel, *Grants*).
 
-## 3. Its base model
-Tessa > Tessa > *Who answers for it* > the *main* role > pin the model.
+## 2. Who it is
+<AI> > <AI> > *Who <AI> is: identity and the modes it can answer in* > *Identities* > **Your AI** > *Open*:
+- *Name*, *Who this is*: the face, its views and titles take the name from then on.
+- *Its account*: the account from step 1. Changing it later starts a new stream for the new account (the old stream file stays in Corvid's data, `streams/stream-<old account>.json`).
+- *Its way of answering (a mode)*: leave empty. The face's own pipeline (Chat turn) has its tools, its blocks and its memory.
+- *Its long-term memory*: the knowledge group (step 5). A name not made yet is kept; the stream says so above its messages and answers without it until the group exists.
+- *LoRAs built for it*: file names, one a line (step 7). Same as memory: a name no machine holds yet is kept and left out.
+- *Notes*: why this model, what changed. You will want it later.
+- *Save as mine*.
+
+## 3. What it may reach
+<AI> > <AI> > *What <AI> may reach: as a portal user, of its own, what you share, and work it starts*. The account shown is its own (fixed by the identity). Each part is *open* (everything, and what is added later, less what you untick) or *closed* (only what you tick). A new account starts closed everywhere.
+- **As a portal user:** *The portal's shared files* (spaces in the portal's own stores: Shared files, Made media) and *Tools (pipelines)* it may call.
+- **Of its own:** *Its own space*, its notes and drafts, written without asking.
+- **What you share with it:** *Your files* (My files, folders of yours made spaces) and *Projects* (Muninn, through each project's mask). It reads them; every change waits for your review unless a project's mask lets it write directly.
+- **Work it starts:** *Sub-agents*, *Tasks it starts*. Granted here for now; planned: asked of Aviary instead.
+- *Save*.
+
+## 4. Its base model
+<AI> > <AI> > *Who answers for it* > the *main* role: a model, or a pool.
 - Choose for the long term: memories, adapters and drafts are tied to one model family. Changing family later means retraining adapters.
 - Speed matters more than size for talking: about 7 tokens per second is roughly reading speed. A larger model can sit behind it as an agent or sub-task.
-- Pictures you attach are read by the *eyes* role (any model that can see) and passed on as text, so the base model does not need vision. For the base model to see pictures itself, a model file alone is not enough: it needs its projector file beside it (Settings > Models > the model > *Look for its projector*, then *Fetch*); then Settings > Models lists it with vision.
-- Several things at once (its stream, a knowledge pass, an agent run), all with the same model: put the model in a pool (Settings > Operations > Resource pools) and set that member's *requests at once* (start with 4). Each request gets its own share of the context window, so give each the window it needs (a 50 000-token stream and three 16 000-token side tasks is about 100 000 in all). Asio > Now shows every stream's speed: more at once is more work done in total, but each stream is somewhat slower.
+- Pictures you attach are read by the *eyes* role (any model that can see) and passed on as text, so the base model does not need vision.
+- Several things at once (its stream, a knowledge pass, an agent run) with the same model: put the model in a pool (Settings > Operations > *Resource pools*). The machine works out how many requests fit at once.
 
-## 4. Standing texts
-Tessa > Tessa > *Contexts and skills it can be given*: write a context about you (work, how you like answers, what to never do). Then *How it answers now* > *System prompt, part 2: contexts*: tick it.
+## 5. Its core texts (blocks)
+<AI> > Collab > *Context blocks: <AI>'s own (in every use) and this stream's*:
+- **<AI>'s own** are kept in the identity and placed in every use of it (its stream now; its runs as an agent later). Put who it is and how it works with you here.
+- **This conversation's** are added after them: the morning note of a new day lands here, and so does anything only for the stream.
+- To add: pick a library text (or *Write a new block*), its level (*system* for the system prompt), and where: *its own* or *this conversation only*. Values for `{{keys}}` in the texts go under *Values for {{keys}} in these blocks*.
+- Texts are written and changed in <AI> > <AI> > *Contexts and skills it can be given* (or Kimi > Prompts and contexts > *Prompts, contexts and skills*).
 
-## 5. Long-term memory
-1. Kimi > Groups > make a group, for example `<name>-memory`. Its *chat*, *embedding* and (optional) *vision* models are the group's own: they read what is added, separately from the model that answers you.
-2. Corvid > Chat > new conversation > *What answers*: *Chat with knowledge*; *library* role: the memory group; set the values you want (thinking, context window).
-3. *Save as a mode* (name it, e.g. `<name> with memory`).
-4. Tessa > Tessa > identity > *How it answers*: that mode; *Its long-term memory*: the group.
-5. Add to the memory: Kimi > Add and sync (files, notes, exports of past chats). Start small; check what it finds (Kimi > Ask) before adding a lot.
+## 6. Long-term memory
+1. Kimi > Groups > *Knowledge groups*: make a group (for example the AI's name). Its *chat*, *embedding* and (optional) *vision* models are the group's own: they read what is added, separately from the model that answers you.
+2. Identity (step 2) > *Its long-term memory*: the group.
+3. Each turn of the stream is now given what the group holds on your latest message, after its standing instructions.
+4. Add to the memory: Kimi > Add and sync (files, notes, exports of past chats). Start small; check what it finds (Kimi > Ask) before adding a lot.
 
-## 6. Draft model (faster answers)
-1. Put a small model **of the same family** (same vocabulary; usually the 0.5-2B sibling of the base model) into the machine's text models (Settings > Models: copy one there, or *Download a model file onto a machine*).
-2. Identity > *Draft model*: its file name.
-3. Every turn of the stream is now drafted. The machine plans memory for both models. A machine that cannot take a draft answers without it.
-4. Check it helps: Asio > Now shows the speed while it streams. If the speed drops, the draft guesses badly for your use: clear the field.
+## 7. Adapters and the draft model
+- **LoRA adapters (applying ready):** put the adapter `.gguf` into the machine's *loras* place (Settings > Machines > *What each machine runs* > where it keeps things), and its name in identity > *LoRAs built for it* (with or without `.gguf`). Every turn uses it where a machine holds it; a machine without it answers without it. It must be trained for the same base model.
+- **Training:** the stream itself (`streams/stream-<account>.json` in Corvid's data) holds your conversations in the chat format training uses, and <AI> > <AI> > *What <AI> learns from* gathers examples from it. A training pipeline on your own machines is planned.
+- **Draft model (faster answers):** an operations choice, not part of who it is. A small model of the same family (same vocabulary) in the machine's text models, then <AI> > <AI> > *How it answers now* > *Operations* > *Draft model*: its file name. Check the speed in Asio > Now; clear it if answers get slower.
 
-## 7. LoRA adapters
-**Applying (ready):** put the adapter `.gguf` into the machine's *loras* place (Settings > Machines > *What each machine runs* > where it keeps things), list it in identity > *LoRAs built for it*. Every turn uses it. An adapter must be trained for the same base model.
-**Training (not yet in the portal):**
-- **Data comes first and is already collecting:** the stream itself (`streams/stream-<account>.json` in Corvid's data) holds your conversations in the chat format training uses. Keep using it.
-- Training needs much more memory than answering. On machines without a large graphics card, plan for adapters on small models (up to about 9B) rather than the largest.
-- A training pipeline that runs on your own machines is planned; until then, training happens outside the portal and the resulting adapter is applied as above.
+## 8. How each turn runs
+<AI> > <AI> > *How it answers now (this stream's values; under Operations: starting points and bounds)* > *Operations*:
+- *Context window: at least*: empty lets the machine plan it; a number is the least each request gets (the machine may give more).
+- *Requests at once on its server: at most*: empty is as many as fit.
+- *Context memory precision: preferred*: the machine may go lower when the window would not fit otherwise.
+- *Thinking*, *Reasoning effort*, *What to favour*, *Draft model*.
+How much of the stream the page shows (default 200 messages) and how many of today's messages a turn is given (default all, fitted to the window) belong to the window, not to the AI: the face's stream panel, `show_last` and `recall_last` (Designer > Parts > *Parts pipelines are made of* > Faces > Tessa > *Open* > *As JSON*).
 
-## 8. Wake word (its name)
+## 9. Wake word (its name)
 1. On a machine with 12 GB or more of memory: Settings > Machines > *What each machine runs* > install **wake_train**. Its first training fetches about 15 GB of training data (once).
-2. Lyrebird's lab > *Train a wake word*: the phrase (two or three syllables or more wake more reliably: "hey tessa" rather than "tess"), near-misses that must not wake it (optional), the machine, *Train*. It goes on there if you close the page; hours on a CPU (fewer *spoken examples* and *training steps* are quicker and less accurate).
+2. Lyrebird's lab > *Train a wake word*: the phrase (two or three syllables or more wake more reliably: "hey <AI>" rather than a single syllable), near-misses that must not wake it (optional), the machine, *Train*. It goes on there if you close the page; hours on a CPU.
 3. When it says *done*, the word is on that machine. Lyrebird > *Listen to*: *only after a wake word*, then pick it as the *Wake word model*. For another speech machine, copy the word there (Settings > Models).
 4. Find its threshold with the lab's *Wake word scores*: say it a few times, and say other things, and pick a level between.
 
 ## Ready check
-- [ ] AI account set; its reach checked
-- [ ] Identity named; base model pinned; notes written
-- [ ] A context about you ticked
-- [ ] Memory group made, mode saved, identity uses the mode
-- [ ] (optional) draft model set and faster in Asio
-- [ ] (optional) adapter applied
+- [ ] Its own account made (kind ai); others who may talk with it granted *use*
+- [ ] Identity named, its account picked, notes written
+- [ ] Its reach set, part by part
+- [ ] Base model or pool in *Who answers for it*
+- [ ] Its own core blocks placed
+- [ ] (optional) memory group made and named in the identity; nothing "left out" above the stream
+- [ ] (optional) adapter applied; draft model faster in Asio
 - [ ] (optional) its own wake word trained and picked in Lyrebird
 - [ ] Talked with it from two devices: same stream on both
 
 <details><summary>More detail</summary>
 
-- The identity's mode wins over the face's own pipeline: what you set in *How it answers now* are the stream's values on top of the mode.
-- *Messages of its stream given each turn* (identity): 0 gives all, fitted to the context window. A number gives only the latest that many.
-- *With others, recall only what was said with them* (identity): on by default, so a guest never gets your private part of the stream.
-- A draft model or adapter set in a conversation's own values wins over the identity's.
+- A turn is given everything said today, whoever it was said with: the AI decides itself what to share, as a person would. People other than primary users still only *see* their own part of the stream.
+- Its own blocks come first, then the conversation's: one block can be at the system level in one and at another level elsewhere.
+- A kept prompt or contexts a face or mode still names (the older form) are placed as system blocks before the conversation's own.
+- An adapter set in a conversation's own values wins over the identity's.
 </details>

@@ -53,6 +53,21 @@ def set_kind(by: str, name: str, k: str):
         db.commit()
     ACCOUNTS["t"] = 0.0
 
+def make_account(by: str, name: str, k: str = "ai", role: str = "user") -> str:
+    """A new portal account made for a module (an AI identity, a household member's profile): checked here, not in the module. A primary user may make any; any other account may not make accounts. It starts with no password anyone knows (an AI account is acted as by the portal, never logged into) and with no grants: what it may do is granted afterwards like for any account. Returns its name."""
+    if not admin(by): raise PermissionError(f"{by} may not make portal accounts")
+    if k not in ("person", "ai") or role not in ("user", "guest"): raise ValueError("kind is person or ai; role is user or guest (a primary user is made in User Management)")
+    if not (name := name.strip()) or any(c in name for c in "/:*?"): raise ValueError("an account name is needed, without / : * ?")
+    from .database import SessionLocal
+    from .models import User
+    from .auth import hash_password
+    with SessionLocal() as db:
+        if db.query(User).filter(User.username == name).first(): raise ValueError(f"there is already an account {name}")
+        db.add(User(username=name, password_hash=hash_password(uuid.uuid4().hex + uuid.uuid4().hex), role=role, settings={"kind": k, "made_by": by}))
+        db.commit()
+    ACCOUNTS["t"] = 0.0
+    return name
+
 def _sub(p: str) -> dict:
     s = LIVE.get(p) or DB["subs"].get(p)
     return s if s and not (s.get("until") and s["until"] < time.time()) else {}
@@ -164,4 +179,4 @@ def end(by: str, sid: str):
         DB["grants"] = [g for g in DB["grants"] if g["to"] != sid and not g["to"].startswith(f"{sid}/")]
         _save()
 
-SERVICE = {"may": may, "why": why, "check": check, "can_grant": can_grant, "grant": grant, "revoke": revoke, "grants": grants, "owners": owners, "owned": owned, "others": others, "set_owners": set_owners, "spawn": spawn, "end": end, "subs": subs, "accounts": accounts, "kind": kind, "set_kind": set_kind, "admin": admin, "acts": ACTS}   # offered to tools and modules as the service "scope"
+SERVICE = {"may": may, "why": why, "check": check, "can_grant": can_grant, "grant": grant, "revoke": revoke, "grants": grants, "owners": owners, "owned": owned, "others": others, "set_owners": set_owners, "spawn": spawn, "end": end, "subs": subs, "accounts": accounts, "kind": kind, "set_kind": set_kind, "make_account": make_account, "admin": admin, "acts": ACTS}   # offered to tools and modules as the service "scope"
