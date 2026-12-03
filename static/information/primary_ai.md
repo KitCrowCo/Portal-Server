@@ -10,9 +10,10 @@ Three layers, each set in its own place:
 
 | Layer | What it is | Changes | Where |
 |-|-|-|-|
-| **Who it is** (identity) | its name, its account, its way of answering, its own core blocks, its memory, its adapters, its own voice | rarely: it is the same someone over time | <AI> > <AI> > *Who <AI> is* |
-| **What it may reach** | as a portal user, of its own, what you share with it, work it starts | when you decide to trust it with more or less | <AI> > <AI> > *What <AI> may reach* |
-| **How each turn runs** (operations) | context window, requests at once, context memory precision, thinking, draft model, which machine | every turn: decided when it runs, within what you set | <AI> > <AI> > *How it answers now* > *Operations*; *Who answers for it* |
+| **Who it is** (identity) | its name, its account, its own context blocks, the model it thinks with, its memory, its voice, its adapters | rarely: it is the same someone over time | <AI> > <AI> > *Who <AI> is* |
+| **The AI as a user** (scope) | what it may reach: as a portal user, of its own, what you share with it, work it starts | when you decide to trust it with more or less | <AI> > <AI> > *<AI> as a user: what she may reach* |
+| **How its turns run** (operations) | thinking, effort, context window, requests at once, precision, draft model, an override of its model, who reads pictures for it | every turn: decided when it runs, within what you set | <AI> > <AI> > *How <AI>'s turns run* |
+| **This window** (collaboration space) | how many messages you see, how much of today a turn you start is given | yours, per person | <AI> > Collab > *This window* |
 
 - **Account:** the AI is a user of the portal like a person, trusted by degrees: a user is a user, whoever acts through it. What differs is the medium (tools and text instead of a screen), not the access: every action goes through the same user scope as a person's. One account per identity, its own: its stream, its own space and its reach belong to it. It never gets a person's password, yours least of all; if it should ever log in, it gets a password of its own.
 - **Tools are not who it is:** eyes or ears of a model that is not its own are another AI's output it reads; skills are reference guides it may consult; a voice it puts on in one conversation is an imitation, not its own voice.
@@ -24,56 +25,61 @@ Three layers, each set in its own place:
 2. Anyone besides you who should talk with it: the grant *use* on `ai:<account>` (same panel, *Grants*).
 
 ## 2. Who it is
-<AI> > <AI> > *Who <AI> is: identity and the modes it can answer in* > *Identities* > **Your AI** > *Open*:
-- *Name*, *Who this is*: the face, its views and titles take the name from then on.
-- *Its account*: the account from step 1 (a primary user's account is never offered: an AI does not act as its owner). Changing it later starts a new stream for the new account (the old stream file stays in Corvid's data, `streams/stream-<old account>.json`).
-- *Its way of answering (a mode)*: leave empty. The face's own pipeline (Chat turn) has its tools, its blocks and its memory.
-- *Its own voice*: the name Lyrebird lists for it (clone:<name>, a trained voice); *How its voice is made*: the program, the reference or training, the settings, so it can be made again. Every conversation of it speaks with this voice unless that conversation puts on another; which machine speaks is chosen per conversation.
-- *Its long-term memory*: the knowledge group (step 6). A name not made yet is kept; the stream says so above its messages and answers without it until the group exists.
-- *LoRAs built for it*: file names, one a line (step 7). Same as memory: a name no machine holds yet is kept and left out.
-- *Notes*: why this model, what changed. You will want it later.
-- *Save as mine*.
+<AI> > <AI> > *Who <AI> is*. Every change is saved at once into the identity (as a new version; the earlier stays), by a portal admin.
+- **Who it is:** *Name* and *Who this is* (the face takes the name); *Its account* (the account from step 1: only accounts that are not a primary user's are offered; changing it later starts a new stream, and the old stream file stays in Corvid's data, `streams/stream-<old account>.json`); *Notes* (why this model, what changed).
+- **What it is made of:**
+  - *Its own context blocks: system prompt, opening, on hand* - what it is told in every use of it (step 5).
+  - *The model it thinks with (or a pool)* - step 4.
+  - *Its long-term memory* - a knowledge group (step 6). A name written before the group exists is kept; the stream says so above its messages until it exists.
+  - *Its own voice* - by how it sounds, with filters (sex, language, engine, made here or shipped, machine) and, for a voice made by several engines, which one. Where it is spoken is decided when it speaks.
+  - Tuning: *LoRAs built for it* (step 7), *How its voice is made*.
+  - Advanced: *A mode in place of its face's own way of answering* - most identities need none.
+- *As JSON* at the bottom shows every value of this window; pasting JSON there applies it with the same checks (to keep a set-up, or move it to another portal).
 
-## 3. What it may reach
-<AI> > <AI> > *What <AI> may reach: as a portal user, of its own, what you share, and work it starts*. The account shown is its own (fixed by the identity). Each part is *open* (everything, and what is added later, less what you untick) or *closed* (only what you tick). A new account starts closed everywhere.
-- **As a portal user:** *The portal's shared files* (spaces in the portal's own stores: Shared files, Made media) and *Tools (pipelines)* it may call.
+## 3. The AI as a user: what it may reach
+<AI> > <AI> > *<AI> as a user: what she may reach*. The account shown is its own (from the identity). Each part is *open* (everything, and what is added later, less what you untick) or *closed* (only what you tick); switching between them ticks everything or nothing at once, and a group of tools has a box of its own. With nothing saved yet: what any user has and its own space are open; what you share and work it starts are closed.
+- **As a portal user:** *The portal's shared files* (Shared files, Made media) and *Tools (pipelines)*, grouped *common / ...* (shipped) and *yours / ...* (made or changed here).
 - **Of its own:** *Its own space*, its notes and drafts, written without asking.
-- **What you share with it:** *Your files* (My files, folders of yours made spaces) and *Projects* (Muninn, through each project's mask). It reads them; every change waits for your review unless a project's mask lets it write directly.
-- **Work it starts:** *Sub-agents*, *Tasks it starts*. Granted here for now; planned: asked of Aviary instead.
+- **What you share with it:** *Your files* (My files, folders of yours made spaces) and *Projects* (Muninn, through each project's mask - Tuning says where the mask is). It reads them; every change waits for your review unless a project's mask lets it write directly.
+- **Work it starts:** *Sub-agents*, *Tasks it starts*.
 - *Save*.
 
-## 4. Its base model
-<AI> > <AI> > *Who answers for it* > the *main* role: a model, or a pool.
+## 4. The model it thinks with
+<AI> > <AI> > *Who <AI> is* > *The model it thinks with (or a pool)*. A pool of its own (for example named after it, members only on the machine it should run on) keeps the model and where it runs in one place: Settings > Operations > *Resource pools*.
 - Choose for the long term: memories, adapters and drafts are tied to one model family. Changing family later means retraining adapters.
 - Speed matters more than size for talking: about 7 tokens per second is roughly reading speed. A larger model can sit behind it as an agent or sub-task.
-- Pictures you attach are read by the *eyes* role (any model that can see) and passed on as text, so the base model does not need vision.
-- Several things at once (its stream, a knowledge pass, an agent run) with the same model: put the model in a pool (Settings > Operations > *Resource pools*). The machine works out how many requests fit at once.
+- Pictures: if its model can see, it reads them itself. If not, another model reads them for it - a tool acting in its place, whose reading it passes on (*How <AI>'s turns run* > Tuning > *Pictures read by*; Auto by default).
+- One stream can be answered by another model for a while: *How <AI>'s turns run* > Tuning > *This stream answered by* (an override; clear it to go back).
 
-## 5. Its core texts (blocks)
-<AI> > Collab > *Context blocks: <AI>'s own (in every use) and this stream's*:
-- **<AI>'s own** are kept in the identity and placed in every use of it (its stream now; its runs as an agent later). Put who it is and how it works with you here.
-- **This conversation's** are added after them: the morning note of a new day lands here, and so does anything only for the stream.
-- To add: pick a library text (or *Write a new block*), its level (*system* for the system prompt), and where: *its own* or *this conversation only*. Values for `{{keys}}` in the texts go under *Values for {{keys}} in these blocks*.
-- Texts are written and changed in <AI> > <AI> > *Contexts and skills it can be given* (or Kimi > Prompts and contexts > *Prompts, contexts and skills*).
+## 5. Its core texts (context blocks)
+Everything the model is given besides the conversation is a context block: prompts, skills, reference pieces and assemblies alike. What differs is the group a block is placed in:
+- **System prompt:** goes with the model every turn; not part of the conversation. Who it is and how it works with you.
+- **Opening (user prompt):** placed with the conversation's first message - a warm-up, a starting template, a specialist's brief.
+- **On hand:** named to the model and read whole when it needs it - a skill's reference beside its tool, condensed background (world building, a long guide).
+
+Its own blocks: <AI> > <AI> > *Who <AI> is* > *What it is made of* > *Its own context blocks*. In each group: pick from the pool (the library, grouped by tag) and *Add*, or *Write one here* (kept only there, or tick *also keep it in the pool*). *order* sorts a group; the *group* choice moves a block. *Arranging*: its own values for `{{keys}}`.
+The stream's own (after its own; the morning note of a new day lands here): <AI> > Collab > *This stream's context blocks (after <AI>'s own)*; there also *Keep this conversation's blocks as an assembly*.
+The pool's texts are written and changed in <AI> > <AI> > *The pool: contexts, prompts, skills, assemblies*.
 
 ## 6. Long-term memory
 1. Kimi > Groups > *Knowledge groups*: make a group (for example the AI's name). Its *chat*, *embedding* and (optional) *vision* models are the group's own: they read what is added, separately from the model that answers you.
-2. Identity (step 2) > *Its long-term memory*: the group.
-3. Each turn of the stream is now given what the group holds on your latest message, after its standing instructions.
+2. <AI> > <AI> > *Who <AI> is* > *Its long-term memory*: the group.
+3. Each turn of the stream is now given what the group holds on your latest message, after its system prompt.
 4. Add to the memory: Kimi > Add and sync (files, notes, exports of past chats). Start small; check what it finds (Kimi > Ask) before adding a lot.
 
 ## 7. Adapters and the draft model
-- **LoRA adapters (applying ready):** put the adapter `.gguf` into the machine's *loras* place (Settings > Machines > *What each machine runs* > where it keeps things), and its name in identity > *LoRAs built for it* (with or without `.gguf`). Every turn uses it where a machine holds it; a machine without it answers without it. It must be trained for the same base model.
+- **LoRA adapters (applying ready):** put the adapter `.gguf` into the machine's *loras* place (Settings > Machines > *What each machine runs* > where it keeps things), and its name in *Who <AI> is* > Tuning > *LoRAs built for it* (with or without `.gguf`). Every turn uses it where a machine holds it; a machine without it answers without it. It must be trained for the same base model.
 - **Training:** the stream itself (`streams/stream-<account>.json` in Corvid's data) holds your conversations in the chat format training uses, and <AI> > <AI> > *What <AI> learns from* gathers examples from it. A training pipeline on your own machines is planned.
-- **Draft model (faster answers):** an operations choice, not part of who it is. A small model of the same family (same vocabulary) in the machine's text models, then <AI> > <AI> > *How it answers now* > *Operations* > *Draft model*: its file name. Check the speed in Asio > Now; clear it if answers get slower.
+- **Draft model (faster answers):** an operations choice, not part of who it is. A small model of the same family (same vocabulary) in the machine's text models, then <AI> > <AI> > *How <AI>'s turns run* > Tuning > *Draft model*: its file name. Check the speed in Asio > Now; clear it if answers get slower.
 
-## 8. How each turn runs
-<AI> > <AI> > *How it answers now (this stream's values; under Operations: starting points and bounds)* > *Operations*:
-- *Context window: at least*: empty lets the machine plan it; a number is the least each request gets (the machine may give more).
-- *Requests at once on its server: at most*: empty is as many as fit.
-- *Context memory precision: preferred*: the machine may go lower when the window would not fit otherwise.
-- *Thinking*, *Reasoning effort*, *What to favour*, *Draft model*.
-How much of the stream the page shows (default 200 messages) and how many of today's messages a turn is given (default all, fitted to the window) belong to the window, not to the AI: the face's stream panel, `show_last` and `recall_last` (Designer > Parts > *Parts pipelines are made of* > Faces > Tessa > *Open* > *As JSON*).
+## 8. How its turns run, and this window
+<AI> > <AI> > *How <AI>'s turns run* (operations: not who it is; values are starting points and bounds for its stream):
+- *Thinking*; *Reasoning effort* (the portal's levels, the same for every model: each model gets its own word for the nearest level its chat template knows); *Context window: at least* (empty: the machine plans it).
+- Tuning: *Requests at once on its server: at most*, *Context memory precision: preferred*, *What to favour*, *Draft model*, *This stream answered by*, *Pictures read by*.
+- Advanced: every value of the pipeline, and the models by role.
+Not set anywhere, by design: how many rounds it may take with tools (it goes on while it judges it is progressing; only a high safety cap stands), and how long a tool result may be (a default length; it reads on with read_more as far as it judges useful).
+
+<AI> > Collab > *This window* (yours, per person): *Messages shown* (200 when empty) and, under Tuning, *Messages of today a turn you start is given* (all, fitted to the model's window, when empty).
 
 ## 9. Wake word (its name)
 1. On a machine with 12 GB or more of memory: Settings > Machines > *What each machine runs* > install **wake_train**. Its first training fetches about 15 GB of training data (once).
@@ -85,7 +91,7 @@ How much of the stream the page shows (default 200 messages) and how many of tod
 - [ ] Its own account made; others who may talk with it granted *use*
 - [ ] Identity named, its account picked, notes written
 - [ ] Its reach set, part by part
-- [ ] Base model or pool in *Who answers for it*
+- [ ] The model or pool it thinks with, in *Who <AI> is*
 - [ ] Its own core blocks placed
 - [ ] (optional) memory group made and named in the identity; nothing "left out" above the stream
 - [ ] (optional) adapter applied; draft model faster in Asio

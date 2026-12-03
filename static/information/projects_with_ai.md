@@ -14,7 +14,7 @@ Your AI reads all of it and proposes changes; you own it and decide. An example 
 |-|-|-|
 | A Muninn project | Muninn > *Projects* | Shared files with masks: who reads what, who writes directly, who only proposes. Every change keeps the earlier version. |
 | The AI's project tools | the AI's reach | It lists, reads, searches, proposes files, adds rows to tables and sets a row's status. |
-| A context block | Tessa > Tessa > *Contexts and skills it can be given* | Standing text put before the AI every turn: here, how projects are run. |
+| A context block | Tessa > Tessa > *The pool: contexts, prompts, skills, assemblies (their texts)* | Standing text put before the AI every turn: here, how projects are run. |
 | A Collab project | Tessa > Collab > *What we are working on (projects)* | Points the AI at one project while you work on it. |
 
 ## Part 1. The place (once)
@@ -29,7 +29,7 @@ Your AI reads all of it and proposes changes; you own it and decide. An example 
    - The issue board on the project's page gets one column per state.
    - The AI may set only these.
    - Without the line, the states are open, built, test, proposal, done (made for software issues).
-4. **What your AI may do here: its mask.** In the same file, under `"masks"`, add one for the AI's own account (the one in Tessa > Tessa > *Who Tessa is* > the identity > *Its account*; empty there means `aviary`). Here it is `Tessa`; use yours:
+4. **What your AI may do here: its mask.** In the same file, under `"masks"`, add one for the AI's own account (the one in Tessa > Tessa > *Who Tessa is* > *Its account*; empty there means `aviary`). Here it is `Tessa`; use yours:
    ```json
    "masks": {"ai:Tessa": {"read": ["*"], "write": ["*"], "how": "propose", "direct": ["tessa/*", "LOG.md", "*/LOG.md"]}}
    ```
@@ -38,16 +38,16 @@ Your AI reads all of it and proposes changes; you own it and decide. An example 
    - **direct:** files it writes at once even so. Here: its own notes and every LOG, so keeping the log never waits on you.
    - Save. *Who sees what*, on the page, now shows it.
    - Widen it as trust grows: putting `"*/PLAN.md"` into direct lets it mark steps done itself. Narrow it the same way.
-5. **Let the AI reach projects.** Tessa > Tessa > *What Tessa may reach: as a portal user, of its own, what you share, and work it starts* > *What you share with it* > *Projects*: open (every project whose mask lets it in), or only this one. *Save*.
+5. **Let the AI reach projects.** Tessa > Tessa > *Tessa as a user: what she may reach* > *What you share with it* > *Projects*: open (every project whose mask lets it in), or only this one. *Save*.
    - Under *As a portal user* > *The portal's shared files* in the same panel, the space *Shared files* (the portal's data/_common) lets it read this guide and the other information pages (Information/...). Its changes there are proposals too.
-6. **Its tools come with its account.** Its stream answers with its own account's reach: nothing to set. (*Tools and files: whose reach* under *How it answers now* > Advanced is only for another account, or `none` for plain answers.)
+6. **Its tools come with its account.** Its stream answers with its own account's reach: nothing to set.
 7. **Check.** In its stream: "List the projects you can reach and the files in Projects." It should name your files.
    - It answers without them: step 5, and *Tools (pipelines)* under *As a portal user* in the same panel.
    - It says the project refused it: step 4, the account's name in the mask.
 
 ## Part 2. Telling the AI how projects are run here
 Your AI needs, every turn, a short standing text: where projects live, what to read first, what it writes and what it proposes. You write it in your words; it is yours to change any time.
-1. **Make the text.** Tessa > Tessa > *Contexts and skills it can be given* > Contexts > *New*: a name (for example "Helping run my projects") and the text. What it needs to say:
+1. **Make the text.** Tessa > Tessa > *The pool: contexts, prompts, skills, assemblies (their texts)* > Contexts > *New*: a name (for example "Helping run my projects") and the text. What it needs to say:
    - the project's name and that its project tools reach it;
    - the file to read first (`HOW_WE_WORK.md`) before helping with any project;
    - how files are laid out (a folder per project, PLAN / LOG / GUIDE);
@@ -56,8 +56,8 @@ Your AI needs, every turn, a short standing text: where projects live, what to r
    - to propose a fix when a guide no longer matches what you see.
 
    The example's version is `data/_tools/aviary/library/context/tessa-projects.json` in the example zip.
-2. **Put it before the AI.** Tessa > Collab > *Context blocks: Tessa's own (in every use) and this stream's*: add it at the system level, *its own (every use of Tessa)*, after its core text. It is then part of Tessa wherever Tessa works, not only in the stream.
-3. **A state to come back to.** Its own blocks are part of the identity: the library keeps the identity as it was before each change (the count shows beside it in Tessa > Tessa > *Who Tessa is*). For the stream's own set, the same panel's *Keep these blocks as an assembly (to use whole elsewhere)*, with a name such as `tessa-standard`.
+2. **Put it before the AI.** Tessa > Tessa > *Who Tessa is* > *What it is made of* > *Its own context blocks* > *System prompt*: pick it from the pool, *Add*; its *order* after her core text. It is then part of Tessa wherever Tessa works, not only in the stream. (A long guide she only needs at times goes under *On hand* instead: she reads it when the work comes up.)
+3. **A state to come back to.** Its own blocks are part of the identity: the library keeps the identity as it was before each change (Tessa > Tessa > *All identities and modes* shows its versions). For the stream's own set, the same panel's *Keep these blocks as an assembly (to use whole elsewhere)*, with a name such as `tessa-standard`.
 
 ## Part 3. Building the method with the AI
 The method is written together, in a conversation, so it is in your words and the AI has done it once.
