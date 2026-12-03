@@ -89,8 +89,29 @@ The method is written together, in a conversation, so it is in your words and th
 4. **Walk it:** it goes one action at a time; you say what you see. Leave whenever you need to: the LOG keeps the place.
 5. **After a step:** it writes the LOG line and proposes the step's new status.
 
+## Part 6. Handing a step to a sub-agent
+Your AI can give a step that stands on its own to a sub-agent: another run of itself, with only the part of its reach the step needs, which works the step and comes back with a summary and what it proposed. Use it for work with many tool uses (reading and changing code, going through many files), so the main conversation stays short.
+1. **Open it, once.** Tessa > Tessa > *Tessa as a user: what she may reach* > *Work it starts (operations)* > *Sub-agents*: open. The numbers there:
+   - *most*: how many sub-agents one answer may start (default 3).
+   - *rounds*: how many tool rounds each sub-agent may take (default 30). Code work in a large file needs more: 60 to 100.
+   - *Save*. *Tasks it starts* in the same part is the other way: a tool started in the background that it checks on later, without waiting.
+2. **Give it the files the step needs.** A sub-agent reads and proposes only within what your AI has.
+   - Project files: *What you share with it* > *Projects* (Part 1).
+   - Code or other folders: make the folder a space, once. Designer > Parts > *Parts pipelines are made of* > *space* > *New*, as JSON: `{"id": "books_code", "name": "Books module code", "root": "./modules/books", "about": "The Books module's code"}` (root: the folder, from the portal's own folder). Then tick it under *What you share with it* > *Your files* and *Save*.
+3. **Check.** In its stream: "What may you do? Say whether you can hand work to a sub-agent." It names its grants (my_grants) and says it may delegate.
+   - It may not: step 1 was not saved, or the portal still runs code from before Aviary could give sub-agents to an AI working as itself.
+4. **Ask for the step.** "Do step <n> of <folder>/PLAN.md with a sub-agent. Give it the task so it stands on its own: what to change, in which files, how to check it. Files: yes; projects: Projects. When it is back, write the LOG line and tell me what it proposed."
+   - Your AI writes the task, the sub-agent works, and your AI's answer waits until it is back. Its rounds show under Tessa > Collab > *Its work now: steps, tasks handed on, rounds*.
+   - Several independent steps can go at once ("steps 2 and 3, a sub-agent each"), each with different files.
+5. **Answer what it proposed.**
+   - Changes to a space (code): Tessa > Lab > *Proposed changes* (also Tessa > Agents > *Proposed changes to review*), under the space's name: the difference, then Accept or Decline.
+   - Changes to project files: Muninn > the project > *Proposals (N)*.
+   - Accept code changes when no answer is running: a portal that restarts when its code changes ends the work under way.
+6. **Test it and say so.** Try the change where it shows, and tell your AI what you saw. It writes the LOG line and proposes the step's status.
+
 ## Limits as built (December 2026)
 - **Moving a project folder:** no tool does it yet, for you or the AI. It is done on the portal's disk (data/_tools/muninn/projects/<project>/), with OVERVIEW.md's folder column changed to match.
 - **Masks:** edited as JSON in `_project.json`; there is no form for them yet.
 - **Deleting a file:** done on disk; every earlier version stays in the project's .muninn/history.
-- **The AI's share:** it reads and changes only what its mask and its reach both allow, and only on behalf of whoever started its turn.
+- **The AI's share:** it reads and changes only what its mask and its reach both allow, and only on behalf of whoever started its turn. A sub-agent has the same limits and only the part of them its task was given.
+- **A sub-agent's answer waits:** the conversation's answer is held until every sub-agent it started is back. For work that should go on while you talk, *Tasks it starts* runs a tool in the background instead.
