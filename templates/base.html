@@ -1,19 +1,5 @@
 {#  base.html - Generic nesting shell
-    ====================================
-    nesting_level (int, default 0)
-      0 = standalone page - full html/head/body + global CSS/JS
-      1+ = shell fragment - extra_css + shell div + extra_script only
-           Route sets this: level = int(request.headers.get("x-shell-level", 0))
-    toolbars          dict {side: html} - caller-provided toolbars for the content shell
-    content           string, or override via {% block content %} in child template
-    code_mirror       bool - load CodeMirror CSS/JS
-    PWA               bool - register service worker + manifest
-      manifest_path     string - full <link> tag html if non-default manifest
-      service_worker    string - custom SW registration JS if non-default
-    extra_css         string - module-specific styles (injected at any level)
-    extra_script      string - module-specific JS (injected at any level)
-    extra_header      string - additional <head> content
-    main_left_toolbar string - additional HTML injected into the main sidebar nav #}
+    nesting_level (int, default 0): 0 = full standalone page, 1+ = shell fragment #}
 
 {%- set lvl = (nesting_level|default(0))|int -%}
 {%- set shell_uuid = "root" if lvl == 0 else (shell_id|default("shell-" ~ range(100000,999999)|random|string)) -%}
@@ -35,9 +21,8 @@
                 <meta name="mobile-web-app-capable" content="yes">
             {% endif %}
 
-            <!--  THEME - server-injected before first paint. No flash, no JS race.  -->
             <style id="theme-root-vars">
-            	{% set active_theme = theme.copy() %}
+                {% set active_theme = theme.copy() %}
                 {% if user and user.custom_theme and not theme_resolved %}{% set _ = active_theme.update(user.custom_theme) %}{% endif %}
 
                 @font-face { font-family:'Bitter'; src:url('/static/fonts/Bitter/Bitter-Regular.ttf'); }
@@ -45,7 +30,7 @@
                 @font-face { font-family:'JetBrains Mono'; src:url('/static/fonts/JetBrainsMono/JetBrainsMono-Regular.ttf'); }
                 @font-face { font-family:'Franklin Gothic Book'; src:url('/static/fonts/franklin-gothic-book-regular/Franklin Gothic Book Regular.ttf'); }
                 @font-face { font-family:'Franklin Gothic Demi'; src:url('/static/fonts/franklin-gothic-demi-regular/Franklin Gothic Demi Regular.ttf'); }
-                @font-face { font-family:'Bauhaus 93'; src:url('/static/fonts/bauhaus/Bauhaus%2093%20Regular.ttf'); format('truetype');}
+                @font-face { font-family:'Bauhaus 93'; src:url('/static/fonts/bauhaus/Bauhaus%2093%20Regular.ttf') format('truetype'); }
                 :root {
                     {% for key, val in active_theme.items() %}--{{ key }}: {{ val }};{% endfor %}
                     --font-main: 'Inter', sans-serif;
@@ -57,7 +42,6 @@
                 }
             </style>
 
-            <!--  htmx in <head> so hx-* attrs on body resolve before first paint  -->
             <script src="/static/js/htmx.min.js"></script>
             <script src="/static/js/ws.js"></script>
             <script src="/static/js/push.js"></script>
@@ -71,7 +55,6 @@
                 <script src="/static/js/codemirror/mode-javascript.js"></script>
             {% endif %}
 
-            <!-- KaTeX: typesets the math the markdown transpiler marks (.md-math), see md_math.js -->
             <link rel="stylesheet" href="/static/js/katex/katex.min.css">
             <script defer src="/static/js/katex/katex.min.js"></script>
             <script defer src="/static/js/md_math.js"></script>
@@ -85,9 +68,7 @@
                 {% include "style.css" %}
             </style>
 
-            <!-- -- App shell -- -->
             <main class="app-shell" data-shell="-1" style="flex:1; min-height:0;">
-                <!-- Input bridge - grid-area:bottom -->
                 {% set accessibility_toolbar_content %}
                     <div id="im-bridge-outer">
                         <button id="im-bridge-toggle" onclick="IB.toggle()" title="Input Bridge - universal action toolbar">&#x2303; Bridge</button>
@@ -99,7 +80,7 @@
                 {% endset %}
 
                 {{ UI.toolbar(side="bottom", content=accessibility_toolbar_content, size="3rem", overlay=False, id="accessibility_toolbar", resizable=True)|safe }}
-                {{ UI.icon_button("&#x25CE", cmd = "document.body.classList.toggle('recall-hidden')", id = "master-accessibility-btn", hint="Toggle toolbar recall buttons")|safe }}
+                {{ UI.icon_button("&#x25CE;", cmd="document.body.classList.toggle('recall-hidden')", id="master-accessibility-btn", hint="Toggle toolbar recall buttons")|safe }}
 
                 {% if user %}
                     {% set main_sidebar_content %}
@@ -118,10 +99,9 @@
                             <a href='/logout' class='nav-link' style='opacity:0.7;'>Logout</a>
                         </div>
                     {% endset %}
-                    {{ UI.toolbar(side="left", content=main_sidebar_content, size="18rem", overlay=True, start_open=False, id="Main-left-bar", resizable=True, nesting_level = -1)|safe }}
+                    {{ UI.toolbar(side="left", content=main_sidebar_content, size="18rem", overlay=True, start_open=False, id="Main-left-bar", resizable=True, nesting_level=-1)|safe }}
                 {% endif %}
 
-<!-- Not an orphan, just splits html tags, this is for the first 'if lvl == 0' -->
 {% endif %}
             {% if lvl > 0 and extra_css %}
                 <style>
@@ -149,7 +129,7 @@
                 <div id="content-{{ shell_uuid }}" class="content">
                     {% block content %}{{ content|safe }}{% endblock %}
                 </div>
-	        </div>
+            </div>
             {% if lvl > 0 %}
                 <script>
                     {% if extra_script %}{{ extra_script|safe }}{% endif %}
@@ -160,7 +140,7 @@
 {% if lvl == 0 %}
             </main>
 
-    	    <script>
+            <script>
                 {% if PWA %}
                     {% if service_worker %}
                         {{ service_worker|safe }}
@@ -172,17 +152,14 @@
 
                 function repositionRecallBtns() {
                     var bySide = {left: [], right: [], top: [], bottom: []};
-
                     document.querySelectorAll('[data-shell]').forEach(function(shell) {
                         Array.from(shell.children).forEach(function(child) {
                             if (!child.classList || !child.classList.contains('toolbar-recall-btn')) return;
                             var bar = document.getElementById(child.id.slice(4));
                             if (!bar) return;
-                            var side = bar.dataset.side || 'left';
-                            bySide[side].push({btn: child, bar: bar});
+                            bySide[bar.dataset.side || 'left'].push({btn: child, bar: bar});
                         });
                     });
-
                     Object.entries(bySide).forEach(function([side, items]) {
                         items.forEach(function(item, idx) {
                             var isOpen = item.bar.classList.contains('active');
@@ -198,20 +175,25 @@
                     });
                 }
 
-                function UI_closeModal(id) { var el = document.getElementById('backdrop-' + id); if (el) el.remove(); }
+                function UI_closeModal(id) {
+                    var el = document.getElementById('backdrop-' + id);
+                    if (el) { var slot = el.parentElement; el.remove(); if (slot && slot.id) slot.innerHTML = ''; }
+                }
 
                 function toggleToolbar(id, side, size, mode, arrowOpen, arrowClosed) {
                     const bar = document.getElementById(id);
                     const btn = document.getElementById('btn-' + id);
                     const isOpen = bar.classList.toggle('active');
                     bar.dataset.side = side; bar.dataset.size = size; bar.dataset.mode = mode;
-                    if (isOpen && (side === 'left' || side === 'right') && matchMedia('(max-width: 46rem)').matches) { var other = bar.parentElement && bar.parentElement.querySelector(':scope > .toolbar.toolbar-' + (side === 'left' ? 'right' : 'left') + '.active'); if (other) closeToolbar(other); }   /* narrow screens: side toolbars slide over the same content, so one is open at a time */
+                    if (isOpen && (side === 'left' || side === 'right') && matchMedia('(max-width: 46rem)').matches) {
+                        var other = bar.parentElement && bar.parentElement.querySelector(':scope > .toolbar.toolbar-' + (side === 'left' ? 'right' : 'left') + '.active');
+                        if (other) closeToolbar(other);
+                    }
                     if (btn) btn.innerHTML = isOpen ? arrowOpen : arrowClosed;
                     updateLayout(bar.closest('[data-shell]'));
                     repositionRecallBtns();
                 }
 
-                /* Narrow screens, where side toolbars slide over the content: one made with phone_closed starts closed (content first), one made with close_on_select closes after a choice in it (a list item or a button) */
                 function closeToolbar(bar) { var b = document.getElementById('btn-' + bar.id); if (b && bar.classList.contains('active')) b.click(); }
                 htmx.onLoad(function (elt) { if (matchMedia('(max-width: 46rem)').matches && elt.querySelectorAll) elt.querySelectorAll('.toolbar.active[data-phone-closed="true"]').forEach(closeToolbar); });
                 document.addEventListener('pointerup', function (e) {
@@ -236,15 +218,10 @@
                     if (t && /_(focus_tab|open_tab|close_tab)$/.test(t)) document.dispatchEvent(new CustomEvent('im:tab-flush'));
                 });
 
-                function UI_closeModal(id) {
-                    var el = document.getElementById('backdrop-' + id);
-                    if (el) { var slot = el.parentElement; el.remove(); if (slot && slot.id) slot.innerHTML = ''; }
-                }
-
                 {% if extra_script %}{{ extra_script|safe }}{% endif %}
                 updateLayout();
-				repositionRecallBtns();
-				document.addEventListener('htmx:afterSwap', function() { repositionRecallBtns(); updateLayout(); });
+                repositionRecallBtns();
+                document.addEventListener('htmx:afterSwap', function() { repositionRecallBtns(); updateLayout(); });
 
                 (function(){
                     var proto = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -253,20 +230,25 @@
                         var socket = new WebSocket(proto + '://' + location.host + '/ws');
                         IB.attachWS(socket);
                         socket.addEventListener('close', function(e) {
-                            if ([1006, 1012, 1013].indexOf(e.code) >= 0 || e.code === 1001) { setTimeout(function() { _reconnectDelay = Math.min(_reconnectDelay * 1.5, 30000); _connectWS(); }, _reconnectDelay * (0.5 + Math.random())); }
+                            if ([1006, 1012, 1013].indexOf(e.code) >= 0 || e.code === 1001) {
+                                setTimeout(function() { _reconnectDelay = Math.min(_reconnectDelay * 1.5, 30000); _connectWS(); }, _reconnectDelay * (0.5 + Math.random()));
+                            }
                         });
                         socket.addEventListener('open', function() { _reconnectDelay = 1000; });
                     }
                     _connectWS();
                 })();
 
-                // TEMP until moved to input bridge
                 document.addEventListener('pointerdown', function(e) { if (e.target.closest('.tree-ctx-menu') || e.target.closest('.tree-ctx-btn')) return; document.querySelectorAll('.tree-ctx-menu').forEach(function(m) { m.style.display = 'none'; }); });
                 document.addEventListener('keydown', function(e) { if (e.key !== 'Escape') return; document.querySelectorAll('.tree-ctx-menu').forEach(function(m) { m.style.display = 'none'; }); });
 
-                // portal_init: tells server to seed nav state and push focused trigger for the active tab's content. Includes shell_uuid so server targets the correct content div.
-                // Sent once htmx has processed the page (DOMContentLoaded): a request started earlier is counted on <body> before htmx initializes it, so <body> keeps the htmx-request class afterwards and every .htmx-indicator on every page shows as working.
-                document.addEventListener('DOMContentLoaded', function() { htmx.ajax('POST', '/im/in', {values: {type: 'portal_init', target: 'content-{{ shell_uuid }}'}, swap: 'none'}); });
+                // I-176: dashboard() already renders #sub-content-area (hx-trigger="load") into #content-root; only fire portal_init if the root content container is genuinely empty.
+                document.addEventListener('DOMContentLoaded', function() {
+                    var c = document.getElementById('content-{{ shell_uuid }}');
+                    if (c && !c.querySelector('#sub-content-area') && !c.children.length) {
+                        htmx.ajax('POST', '/im/in', {values: {type: 'portal_init', target: 'content-{{ shell_uuid }}'}, swap: 'none'});
+                    }
+                });
             </script>
         </body>
     </html>
