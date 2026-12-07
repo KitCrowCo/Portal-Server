@@ -232,4 +232,5 @@ textarea.cm-input, textarea.module-select { min-height: 5rem; max-height: 50vh; 
   [data-shell] > .toolbar.shrink.toolbar-left.active, [data-shell] > .toolbar.shrink.toolbar-right.active { position:absolute; top:0; bottom:0; width:min(85vw, 18rem) !important; z-index:995; box-shadow:0 0 1rem rgba(0,0,0,.5); }
   [data-shell] > .toolbar.shrink.toolbar-left.active { left:0; }
   [data-shell] > .toolbar.shrink.toolbar-right.active { right:0; }
+  [data-shell] > .toolbar.shrink.active[data-phone-full="true"] { width:100vw !important; max-width:100vw !important; }
 }

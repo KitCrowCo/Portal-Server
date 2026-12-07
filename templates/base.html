@@ -163,7 +163,8 @@
                     Object.entries(bySide).forEach(function([side, items]) {
                         items.forEach(function(item, idx) {
                             var isOpen = item.bar.classList.contains('active');
-                            var size = item.bar.dataset.size || '18rem';
+                            var isPhoneFull = item.bar.dataset.phoneFull === 'true' && matchMedia('(max-width: 46rem)').matches;
+                            var size = isPhoneFull ? '100vw' : (item.bar.dataset.size || '18rem');
                             var viewMax = (side === 'top' || side === 'bottom') ? '100vh' : '100vw';
                             var clamped = 'min(' + size + ', calc(' + viewMax + ' - 2rem))';
                             var off = 'calc(0.2rem + ' + (idx * 2.5) + 'rem)';
@@ -195,6 +196,12 @@
                 }
 
                 function closeToolbar(bar) { var b = document.getElementById('btn-' + bar.id); if (b && bar.classList.contains('active')) b.click(); }
+                function UI_toggleToolbar(id) {
+                    var b = document.getElementById('btn-' + id);
+                    if (b) { b.click(); return; }
+                    var bar = document.getElementById(id);
+                    if (bar) toggleToolbar(id, bar.dataset.side || 'right', bar.dataset.size || '18rem', bar.dataset.mode || 'shrink', '&#x25B6;', '&#x25C0;');
+                }
                 htmx.onLoad(function (elt) { if (matchMedia('(max-width: 46rem)').matches && elt.querySelectorAll) elt.querySelectorAll('.toolbar.active[data-phone-closed="true"]').forEach(closeToolbar); });
                 document.addEventListener('pointerup', function (e) {
                     var bar = matchMedia('(max-width: 46rem)').matches && e.target.closest('.toolbar.active[data-close-on-select="true"]');

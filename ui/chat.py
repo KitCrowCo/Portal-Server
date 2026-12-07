@@ -613,22 +613,26 @@ class ChatManager:
         self.intent_name = kwargs.get("intent_name", "submit")
         self.voice = kwargs.get("voice", False)
         self.audio_intent = kwargs.get("audio_intent", f"{self.namespace}_audio")
+        self.show_thinking_stream = kwargs.get("show_thinking_stream", True)
+        self.thought_label = kwargs.get("thought_label", "Thinking")
         if self.IM is not None and kwargs.get("on_submit"): self.IM.scripts[self.intent_name] = [kwargs["on_submit"]]
 
     @property
     def CSS(self): return CHAT_CSS + CHAT_VOICE_CSS + f""".cm-me .cm-bubble{{background:var(--rp-bubble-me-bg, {self.bubble_me_bg});border-color:var(--rp-bubble-me-border, {self.bubble_me_border});}}.cm-other .cm-bubble{{background:var(--rp-bubble-other-bg, {self.bubble_other_bg});border-color:var(--rp-bubble-other-border, {self.bubble_other_border});}}"""
 
-    def shell(self, sid, messages=None, user=None, header_html="", extra_footer="", sprites=None, viewer_name="", room_owner="", is_working=False, partial_content="", partial_thinking="", owns_conversation=False, stop_intent=None, voice_opts=None, think=None):
+    def shell(self, sid, messages=None, user=None, header_html="", extra_footer="", sprites=None, viewer_name="", room_owner="", is_working=False, partial_content="", partial_thinking="", owns_conversation=False, stop_intent=None, voice_opts=None, think=None, think_toggle=None, stop_enabled=None, voice=None, show_model=None):
         style_cls, no_in_cls = f"cm-s-{self.view_style}", "" if self.input_enabled else " cm-no-input"
         vname = viewer_name or (user.username if user else "")
-        msgs_html = self.render_messages(messages, vname, user, sprites, room_owner, owns_conversation) if messages is not None else '<div class="cm-empty">No messages yet.</div>'
+        msgs_html = self.render_messages(messages, vname, user, sprites, room_owner, owns_conversation, show_model=show_model) if messages is not None else '<div class="cm-empty">No messages yet.</div>'
         hdr = f"""<div class="cm-header">{header_html}</div>""" if header_html else ""
-        footer = self._footer_html(sid, extra_footer, voice_opts, think) if self.input_enabled or extra_footer else ""
-        work_html = self.working_html(sid, stop_intent).replace(' hx-swap-oob="outerHTML"', '') if is_working else f"""<div id="cm-work-{sid}" class="cm-working"></div>"""
-        stream_html = self.stream_content_html(sid, partial_content, partial_thinking).replace(' hx-swap-oob="innerHTML"', ' class="cm-stream"') if (partial_content or partial_thinking) else f"""<div id="cm-stream-{sid}" class="cm-stream"></div>"""
+        footer = self._footer_html(sid, extra_footer, voice_opts, think, think_toggle=think_toggle, voice=voice) if self.input_enabled or extra_footer else ""
+        eff_stop = self.stop_enabled if stop_enabled is None else bool(stop_enabled)
+        work_html = self.working_html(sid, stop_intent if eff_stop else None).replace(' hx-swap-oob="outerHTML"', '') if is_working else f"""<div id="cm-work-{sid}" class="cm-working"></div>"""
+        eff_pt = partial_thinking if self.show_thinking_stream else ""
+        stream_html = self.stream_content_html(sid, partial_content, eff_pt).replace(' hx-swap-oob="innerHTML"', ' class="cm-stream"') if (partial_content or eff_pt) else f"""<div id="cm-stream-{sid}" class="cm-stream"></div>"""
         return f"""<div class="cm-shell {style_cls}{no_in_cls}" data-max-in="{self.input_max_pct}"><div class="cm-shell-inner">{hdr}<div id="cm-msgs-{sid}" class="cm-msgs" data-pinned="true">{msgs_html}</div>{stream_html}{work_html}{footer}</div></div>"""
 
-    def render_messages(self, messages, viewer_name="", user=None, sprites=None, room_owner="", owns_conversation=False):
+    def render_messages(self, messages, viewer_name="", user=None, sprites=None, room_owner="", owns_conversation=False, show_model=None):
         if not messages: return '<div class="cm-empty">No messages yet.</div>'
         sprites, vname, role_u, out = sprites or {}, viewer_name or (user.username if user else ""), getattr(user, "role", "user") if user else "user", ""
         for m in messages:
@@ -636,20 +640,22 @@ class ChatManager:
             uname = m.get("user_name", "") or m.get("persona_name", "")
             is_me = (uname == vname) if uname else (m.get("role") == "user" and bool(vname))
             can_del = is_me or room_owner == vname or role_u in ("admin", "moderator") or owns_conversation
-            out += self.render_message(m, is_me=is_me, can_edit=is_me, can_delete=can_del, sprites=sprites)
+            out += self.render_message(m, is_me=is_me, can_edit=is_me, can_delete=can_del, sprites=sprites, show_model=show_model)
         return out or '<div class="cm-empty">No messages.</div>'
 
-    def render_message(self, msg, is_me=False, can_edit=False, can_delete=False, sprites=None):
+    def render_message(self, msg, is_me=False, can_edit=False, can_delete=False, sprites=None, show_model=None):
         sprites, role, mid = sprites or {}, msg.get("role", "user"), msg.get("id", "")
         display = msg.get("user_name") or msg.get("persona_name") or ("AI" if role == "assistant" else "?")
         content_raw = msg.get("content", "")
         content = md_plus_transpiler(content_raw, mode=self.markdown_mode) if self.markdown else UI.escape(content_raw)
-        thinking = msg.get("thinking", "")
-        think_html = f"""<details class="cm-think"><summary>&#x1F9E0; Thinking ({len(thinking) // 4} tokens)</summary><div class="cm-think-body">{UI.escape(thinking)}</div></details>""" if (thinking and self.collapsible) else ""
+        thinking = msg.get("thinking") or msg.get("thought") or ""
+        t_lbl = UI.escape(str(msg.get("thought_label") or self.thought_label))
+        think_html = f"""<details class="cm-think"><summary>&#x1F4AD; {t_lbl} ({max(1, len(thinking) // 4)}t)</summary><div class="cm-think-body">{UI.escape(thinking)}</div></details>""" if (thinking and self.collapsible) else ""
         t = msg.get("timestamp", "") or msg.get("created_at", "")
         ts = (str(t)[:16].replace("T", " ") if isinstance(t, str) else t.strftime("%H:%M")) if t else ""
         info_parts, tok_count = [], f"~{len(content_raw) // 4}t" if self.show_info else ""
-        if self.show_model and msg.get("model"): info_parts.append(UI.escape(str(msg["model"])))
+        eff_model = self.show_model if show_model is None else bool(show_model)
+        if eff_model and msg.get("model"): info_parts.append(UI.escape(str(msg["model"])))
         if self.show_info and msg.get("prompt_tokens"): info_parts.append(f"""{msg["prompt_tokens"]}+{msg.get("response_tokens", 0)}t""")
         if msg.get("badge"): info_parts.append(UI.escape(str(msg["badge"])))
         meta_left, meta_right = UI.escape(display) if not is_me else "", " ".join(filter(None, [ts] + info_parts + ([tok_count] if tok_count else [])))
@@ -684,20 +690,22 @@ class ChatManager:
         cfg = UI.escape(json.dumps({"sid": sid, "intent": self.audio_intent, "branch": self.branch_id, "lvl": self.nesting_level, **{k: v for k, v in (voice_opts or {}).items() if v not in (None, "")}}))
         return f"""<button type="button" class="cm-qbtn cm-mic" data-cm-voice="{cfg}" onpointerdown="cmVoice.hold(this, event)" onpointerup="cmVoice.release(this)" onpointerleave="cmVoice.release(this)" onpointercancel="cmVoice.release(this)" oncontextmenu="return false" title="Hold to talk">&#x1F3A4;</button><button type="button" class="cm-qbtn cm-call" data-cm-voice="{cfg}" onpointerdown="cmVoice.toggleCall(this)" title="Call mode: talk hands-free; speaking over a reply interrupts it">&#x260E;</button><button type="button" class="cm-qbtn cm-hush" data-cm-sid="{sid}" onpointerdown="cmVoice.hush(this, event)" title="Stop speaking now and mute replies (the reply is still written); tap again to hear replies">&#x1F50A;</button><span class="cm-vad" id="cm-vad-{sid}"></span>"""
 
-    def _footer_html(self, sid, extra_footer="", voice_opts=None, think=None):
+    def _footer_html(self, sid, extra_footer="", voice_opts=None, think=None, think_toggle=None, voice=None):
         opts = []
+        eff_think = self.think_toggle if think_toggle is None else bool(think_toggle)
+        eff_voice = self.voice if voice is None else bool(voice)
         if self.stream_toggle: opts.append('<label class="cm-opt-lbl"><input type="checkbox" name="stream" value="1" checked> Stream</label>')
-        if self.think_toggle: opts.append(f"""<label class="cm-opt-lbl" title="Let the model reason before it answers">{'<input type="hidden" name="think" value="0">' if think is not None else ""}<input type="checkbox" name="think" value="1"{" checked" if think else ""}> Think</label>""")
+        if eff_think: opts.append(f"""<label class="cm-opt-lbl" title="Let the model reason before it answers">{'<input type="hidden" name="think" value="0">' if think is not None else ""}<input type="checkbox" name="think" value="1"{" checked" if think else ""}> Think</label>""")
         opts.append('<label class="cm-opt-lbl"><input type="checkbox" name="render_md" value="1" checked> Fmt</label>')
         if self.pin_enabled: opts.append(f"""<button type="button" class="cm-qbtn cm-pin-on" data-cm-pin="{sid}" title="Pin to bottom">&#x25BC;</button>""")
         opts.append(f"""<button type="button" class="cm-qbtn" onclick="var t=document.getElementById('cm-in-{sid}');if(t)cmCopyText(t.value)" title="Copy input">&#x2398;</button>""")
         if self.show_export: opts.append(f"""<button type="button" class="cm-qbtn" onclick="cmCopyConversation('{sid}')" title="Copy conversation">&#x1F4E5;</button>""")
-        if self.voice: opts.append(self._voice_html(sid, voice_opts))
+        if eff_voice: opts.append(self._voice_html(sid, voice_opts))
         if extra_footer: opts.append(extra_footer)
         return f"""<div class="cm-footer"><form class="cm-form" data-cm-sid="{sid}" hx-post="/im/in" hx-include="this" hx-swap="none"><input type="hidden" name="type" value="{self.intent_name}"><input type="hidden" name="branch" value="{self.branch_id}"><input type="hidden" name="lvl" value="{self.nesting_level}"><input type="hidden" name="cid" value="{sid}"><input type="hidden" name="module_intent" value="{self.namespace}"><textarea id="cm-in-{sid}" name="content" class="cm-input" placeholder="{UI.escape(self.placeholder)}" spellcheck="true"></textarea><div class="cm-opts-row">{"".join(opts)}<span class="cm-tok-hint" id="cm-tok-{sid}">~0t</span><button type="submit" class="cm-send">Send</button></div></form></div>"""
 
     def working_html(self, sid, stop_intent: dict = None) -> str:
-        stop_btn = f"""<button class="cm-qbtn" hx-post="/im/in" hx-target="body" hx-swap="none" hx-vals='{json.dumps(stop_intent)}' style="color:#ff4444;flex-shrink:0;font-size:.75rem" title="Stop">&#x25FC; Stop</button>""" if stop_intent else ""
+        stop_btn = f"""<button class="cm-qbtn" hx-post="/im/in" hx-target="body" hx-swap="none" hx-vals='{json.dumps(stop_intent)}' style="color:#ff4444;flex-shrink:0;font-size:.75rem" title="Stop">&#x25FC; Stop</button>""" if (stop_intent and self.stop_enabled) else ""
         return f"""<div id="cm-work-{sid}" class="cm-working cm-on" hx-swap-oob="outerHTML"><span class="spin" style="flex-shrink:0">&#x25CC;</span><span style="flex:1;font-size:.7rem">Working\u2026</span>{stop_btn}</div>"""
 
     def working_hide_html(self, sid) -> str: return f"""<div id="cm-work-{sid}" class="cm-working" hx-swap-oob="outerHTML"></div>"""
@@ -716,7 +724,8 @@ class ChatManager:
 
     def stream_content_html(self, sid: str, full_content: str, thinking: str = "") -> str:
         writing = bool(full_content.strip())
-        think_html = f"""<details class="cm-stream-think"{"" if writing else " open"}><summary>{"Thought first" if writing else "Thinking ..."}</summary>{UI.escape(thinking)}</details>""" if thinking else ""
+        show_t = bool(thinking and self.show_thinking_stream)
+        think_html = f"""<details class="cm-stream-think"{"" if writing else " open"}><summary>{"Thought first" if writing else "Thinking ..."}</summary>{UI.escape(thinking)}</details>""" if show_t else ""
         return f"""<div id="cm-stream-{sid}" hx-swap-oob="innerHTML">{think_html}<div class="status-label">{"Writing ..." if writing else "" if thinking else "Waiting for the first words ..."}</div><div class="cm-content">{md_plus_transpiler(full_content, mode=self.markdown_mode) if self.markdown else UI.escape(full_content)}</div></div>"""
 
     def stream_clear_html(self, sid: str) -> str: return f"""<div id="cm-stream-{sid}" hx-swap-oob="innerHTML"></div>"""

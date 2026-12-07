@@ -190,7 +190,7 @@ class UI:
         im_scope, im_role = kwargs.get("im_scope", ""), kwargs.get("im_role", "")
         im_attrs = f"""data-im-scope="{im_scope}" data-im-role="{im_role}" """ if im_scope or im_role else ""
         grid_area = "1 / 1 / -1 / -1" if overlay else side
-        return f"""{recall_btn}<aside id="{bar_id}" class="toolbar {mode} toolbar-{side} {"active" if start_open else ""}" data-side="{side}" data-size="{size}" data-mode="{mode}" data-nesting="{nesting_level}" data-close-on-select="{str(kwargs.get("close_on_select", False)).lower()}" data-phone-closed="{str(kwargs.get("phone_closed", False)).lower()}" {im_attrs} style="{responsive_size} {mode_style} border-{op_side}: var(--border-thick, 0.1rem) solid var(--border); z-index:{Z_BASE + Z_side_stack}; grid-area:{grid_area};"><div class="toolbar-internal">{content}</div>{resize_handle}</aside>"""
+        return f"""{recall_btn}<aside id="{bar_id}" class="toolbar {mode} toolbar-{side} {"active" if start_open else ""}" data-side="{side}" data-size="{size}" data-mode="{mode}" data-nesting="{nesting_level}" data-close-on-select="{str(kwargs.get("close_on_select", False)).lower()}" data-phone-closed="{str(kwargs.get("phone_closed", False)).lower()}" data-phone-full="{str(bool(kwargs.get("phone_full", False))).lower()}" {im_attrs} style="{responsive_size} {mode_style} border-{op_side}: var(--border-thick, 0.1rem) solid var(--border); z-index:{Z_BASE + Z_side_stack}; grid-area:{grid_area};"><div class="toolbar-internal">{content}</div>{resize_handle}</aside>"""
 
     # --- Tab Bar & Tabs ---
 
