@@ -620,14 +620,14 @@ class ChatManager:
     @property
     def CSS(self): return CHAT_CSS + CHAT_VOICE_CSS + f""".cm-me .cm-bubble{{background:var(--rp-bubble-me-bg, {self.bubble_me_bg});border-color:var(--rp-bubble-me-border, {self.bubble_me_border});}}.cm-other .cm-bubble{{background:var(--rp-bubble-other-bg, {self.bubble_other_bg});border-color:var(--rp-bubble-other-border, {self.bubble_other_border});}}"""
 
-    def shell(self, sid, messages=None, user=None, header_html="", extra_footer="", sprites=None, viewer_name="", room_owner="", is_working=False, partial_content="", partial_thinking="", owns_conversation=False, stop_intent=None, voice_opts=None, think=None, think_toggle=None, stop_enabled=None, voice=None, show_model=None):
+    def shell(self, sid, messages=None, user=None, header_html="", extra_footer="", sprites=None, viewer_name="", room_owner="", is_working=False, partial_content="", partial_thinking="", owns_conversation=False, stop_intent=None, voice_opts=None, think=None, think_toggle=None, stop_enabled=None, voice=None, show_model=None, show_working=True):
         style_cls, no_in_cls = f"cm-s-{self.view_style}", "" if self.input_enabled else " cm-no-input"
         vname = viewer_name or (user.username if user else "")
         msgs_html = self.render_messages(messages, vname, user, sprites, room_owner, owns_conversation, show_model=show_model) if messages is not None else '<div class="cm-empty">No messages yet.</div>'
         hdr = f"""<div class="cm-header">{header_html}</div>""" if header_html else ""
         footer = self._footer_html(sid, extra_footer, voice_opts, think, think_toggle=think_toggle, voice=voice) if self.input_enabled or extra_footer else ""
         eff_stop = self.stop_enabled if stop_enabled is None else bool(stop_enabled)
-        work_html = self.working_html(sid, stop_intent if eff_stop else None).replace(' hx-swap-oob="outerHTML"', '') if is_working else f"""<div id="cm-work-{sid}" class="cm-working"></div>"""
+        work_html = self.working_html(sid, stop_intent if eff_stop else None).replace(' hx-swap-oob="outerHTML"', '') if (is_working and show_working) else f"""<div id="cm-work-{sid}" class="cm-working"></div>"""
         eff_pt = partial_thinking if self.show_thinking_stream else ""
         stream_html = self.stream_content_html(sid, partial_content, eff_pt).replace(' hx-swap-oob="innerHTML"', ' class="cm-stream"') if (partial_content or eff_pt) else f"""<div id="cm-stream-{sid}" class="cm-stream"></div>"""
         return f"""<div class="cm-shell {style_cls}{no_in_cls}" data-max-in="{self.input_max_pct}"><div class="cm-shell-inner">{hdr}<div id="cm-msgs-{sid}" class="cm-msgs" data-pinned="true">{msgs_html}</div>{stream_html}{work_html}{footer}</div></div>"""
