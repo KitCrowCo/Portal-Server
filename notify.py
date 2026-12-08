@@ -2,7 +2,7 @@
 notify.py - Push Notification Service
 Handles web push (VAPID) and in-server WebSocket notification delivery.
 
-VAPID keys: VAPID_PRIVATE_KEY (base64url) / VAPID_PUBLIC_KEY / VAPID_CLAIMS_SUB from the environment when set; otherwise made once at first start and kept in data/_core/vapid_private.pem and vapid_public.txt (outside the image, so a rebuild keeps every device's subscription working). Removing those two files makes new keys: every device then has to turn notifications on again.
+VAPID keys: VAPID_PRIVATE_KEY (base64url) / VAPID_PUBLIC_KEY / VAPID_CLAIMS_SUB from the environment when set; otherwise made once at first start and kept in data/_portal/vapid_private.pem and vapid_public.txt (outside the image, so a rebuild keeps every device's subscription working). Removing those two files makes new keys: every device then has to turn notifications on again.
 Delivery path: a push is end-to-end encrypted to the device, but it travels through the push service of the device's browser (Google's for Chrome and Android, Mozilla's for Firefox, Apple's for Safari); those services see when and to which device, not what. The WebSocket path needs no outside service but reaches only pages that are open.
 PushSubscription rows are owned by username. One user may have multiple subscriptions (phone, laptop, etc.). Dead endpoints (404/410) are pruned on each send rather than on a schedule.
 WebSocket delivery runs alongside push: an open page shows it in the page; the device's own notification comes from the push.
@@ -30,17 +30,22 @@ logger = logging.getLogger("notify")
 
 # --- Config ---
 
-KEY_DIR = pathlib.Path("./data/_core")
+KEY_DIR = pathlib.Path("./data/_portal")
 VAPID_CLAIMS = {"sub": os.getenv("VAPID_CLAIMS_SUB", "mailto:admin@localhost")}   # who sends (push services may contact this address about abuse); set VAPID_CLAIMS_SUB to a real address or https URL of the portal
 LAST_ERRORS: list = []   # the latest push failures (endpoint host and the push service's own answer), shown by /push/test and the control panel
 
 def _b64(b: bytes) -> str: return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 
 def _keys() -> tuple:
-    """(Vapid, public key for browsers): from the environment, else from data/_core (made there on first start)."""
+    """(Vapid, public key for browsers): from the environment, else from data/_portal (migrating from data/_core if present)."""
     if env := os.getenv("VAPID_PRIVATE_KEY", "").strip(): v = Vapid.from_string(private_key=env)
     else:
         pem = KEY_DIR / "vapid_private.pem"
+        old_pem = pathlib.Path("./data/_core/vapid_private.pem")
+        if not pem.exists() and old_pem.exists():
+            KEY_DIR.mkdir(parents=True, exist_ok=True)
+            pem.write_bytes(old_pem.read_bytes())
+            os.chmod(pem, 0o600)
         if not pem.exists():
             KEY_DIR.mkdir(parents=True, exist_ok=True)
             (v := Vapid()).generate_keys()

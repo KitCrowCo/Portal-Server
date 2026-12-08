@@ -8,13 +8,13 @@ Acts are ordered: see < use < edit (change without asking) < own (decide about i
 - Account creation (make_account) is allowed for admins and for any user granted edit/own on "account:create" (always strictly "user" or "guest", never "admin").
 - A sub-user may do only what it was granted AND what its parent may AND what every account it is also bound by may ("also").
 - Granting needs the act on the thing plus the right to pass it on ("may_grant"), or owning it; a sub-user's grants are checked the same way against its parent.
-Nothing here changes data outside its own file (data/_core/scopes.json); places that act ask may() / check() before acting.
+Nothing here changes data outside its own file (data/_portal/scopes.json); places that act ask may() / check() before acting.
 """
 import json, time, uuid, fnmatch, pathlib, threading
 
 ACTS = ("see", "use", "edit", "own")
 RANK = {a: i for i, a in enumerate(ACTS)}
-PATH = pathlib.Path("./data/_core/scopes.json")
+PATH = pathlib.Path("./data/_portal/scopes.json")
 LOCK = threading.Lock()
 DB = {"grants": [], "owners": {}, "subs": {}}
 LIVE = {}
@@ -24,7 +24,8 @@ ACCOUNTS = {"t": 0.0, "users": {}}
 
 def load():
     """Reads the stored scopes (once at start); a missing file is an empty store."""
-    if PATH.exists(): DB.update(json.loads(PATH.read_text()))
+    src = PATH if PATH.exists() else pathlib.Path("./data/_core/scopes.json")
+    if src.exists(): DB.update(json.loads(src.read_text()))
     DB["grants"] = [g for g in DB["grants"] if "/" not in g["to"] or g["to"] in DB["subs"]]
 
 def _save():

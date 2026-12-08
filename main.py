@@ -1,5 +1,5 @@
 # main.py
-import os, sys, uuid, json, importlib, logging, re, subprocess, pkg_resources, threading, pathlib, traceback, asyncio, site
+import os, sys, uuid, json, shutil, importlib, logging, re, subprocess, pkg_resources, threading, pathlib, traceback, asyncio, site
 from contextlib import contextmanager
 from urllib.parse import quote
 from fastapi import FastAPI, Request, Depends, HTTPException, Form, Response, WebSocket
@@ -10,6 +10,28 @@ from sqlalchemy.orm import Session
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from jose import jwt
 from starlette.websockets import WebSocketDisconnect
+
+# Migrate legacy data/_core -> data/_portal before core modules load VAPID keys, scopes, or static PWA overrides
+def _migrate_core_to_portal():
+    old, new = pathlib.Path("./data/_core"), pathlib.Path("./data/_portal")
+    if not old.is_dir(): return
+    if not new.exists():
+        new.parent.mkdir(parents=True, exist_ok=True)
+        old.rename(new)
+        print("--- portal: migrated data/_core -> data/_portal ---")
+        return
+    moved = 0
+    for src in sorted(old.rglob("*")):
+        rel = src.relative_to(old)
+        dst = new / rel
+        if src.is_dir(): dst.mkdir(parents=True, exist_ok=True)
+        elif not dst.exists():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+            moved += 1
+    if moved: print(f"--- portal: copied {moved} file(s) from data/_core -> data/_portal ---")
+
+_migrate_core_to_portal()
 
 from .encrypt import encrypt_token, decrypt_token
 from .auth import create_access_token, verify_password, get_current_user, hash_password
@@ -43,7 +65,7 @@ VERBOSE = os.getenv("VERBOSE", False)
 SERVER_NAME = os.getenv("SERVER_NAME", "Portal Server")
 ROOT_DIR = os.getenv("ROOT_DIR", "/app")
 
-OVERRIDE_STATIC = pathlib.Path("./data/_core/static")
+OVERRIDE_STATIC = pathlib.Path("./data/_portal/static")
 OVERRIDE_STATIC.mkdir(parents=True, exist_ok=True)
 
 class OverlayStatic(RevalidatedStatic):
@@ -411,8 +433,8 @@ async def _render_content_area(request, state):
     path = state.get("tabs", {}).get(state.get("active", ""), {}).get("path", "/launcher")
     return state, f"""<div id="sub-content-area" hx-get="{path}" hx-trigger="load" hx-target="#content-root" hx-swap="innerHTML">Loading...</div>"""
 
-_shell_im = InterfaceManager(nesting_level=-1, db_path="./data/_core/im_registry.db")
-_portal_im = InterfaceManager(nesting_level=0, db_path="./data/_core/im_registry.db")
+_shell_im = InterfaceManager(nesting_level=-1, db_path="./data/_portal/im_registry.db")
+_portal_im = InterfaceManager(nesting_level=0, db_path="./data/_portal/im_registry.db")
 _pre = "_portal"
 TM = bf.TabManager(namespace="_nav", tab_bar_id="portal-nav-bar-inner", content_id="content-root", render_content_fn=_render_content_area, intent_prefix=_pre, IM=_portal_im, empty={"tabs": {"launcher-0": {"id": "launcher-0", "path": "/launcher", "label": "Module Launcher", "icon": "", "order": 0}}, "active": "launcher-0"}, nesting_level=0)
 

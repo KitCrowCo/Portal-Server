@@ -13,7 +13,7 @@ WORKSPACE_LOCK = threading.Lock()
 WORKSPACE_REGISTRY: Dict[str, Dict[str, Any]] = {}
 DIRTY_PATHS: Set[str] = set()
 
-DATA_DIR = pathlib.Path("/app/data/_core")
+DATA_DIR = pathlib.Path("./data/_portal")
 DB_FILE = DATA_DIR / "workspace.db"
 
 LAST_SYNC_TIME: float = 0.0
@@ -29,9 +29,10 @@ class FileWatchdog:
         self.root = pathlib.Path(root_path).resolve()
         self.watch_path = watch_path
         self.debounce_delay = debounce_delay
-        self.skip_dirs = frozenset({".git", "__pycache__", "node_modules", ".trash", ".venv", "venv"})
-        self.skip_suffixes = frozenset({".bak", ".pyc", ".pyo"})
-        self.unwatched = tuple((self.root / x.strip()).as_posix() for x in os.getenv("FILE_WATCH_SKIP", "data/_tools/aviary/runs").split(",") if x.strip())   # folders crawled but not watched live (.env FILE_WATCH_SKIP, comma-separated, relative to the root): ones that change constantly and are read through their own tool, not the file tree
+        self.skip_dirs = frozenset({".git", "__pycache__", "node_modules", ".trash", ".fms_trash", ".thumbs", ".muninn", ".venv", "venv"})
+        self.skip_suffixes = frozenset({".bak", ".pyc", ".pyo", ".db-wal", ".db-shm", ".tmp", ".part"})
+        _default_skip = "data/books,data/fms,data/old,data/_media,data/_portal,data/_core,data/_tools/aviary/runs,data/_tools/aviary/code_index,data/_tools/git_manager,data/tools_library/dist"
+        self.unwatched = tuple((self.root / x.strip()).as_posix() for x in os.getenv("FILE_WATCH_SKIP", _default_skip).split(",") if x.strip())   # bulk/operational folders skipped from crawl and live watches (.env FILE_WATCH_SKIP, comma-separated, relative to the root)
         self._watches: dict = {}   # folder -> its watch (one per folder, not one recursive watch: skipped folders then never reach the kernel's event queue)
         self._timer: Optional[threading.Timer] = None
         self._timer_lock = threading.Lock()
@@ -84,9 +85,12 @@ class FileWatchdog:
         new_registry[abs_root] = {"type": "folder", "name": self.root.name, "child_files_count": 0, "direct_children": []}
 
         for root, dirs, files in os.walk(self.root):
-            dirs[:] = [d for d in dirs if d not in self.skip_dirs and not d.startswith(".")]
             current_dir = pathlib.Path(root).resolve()
             abs_dir = current_dir.as_posix()
+            if any(abs_dir == u or abs_dir.startswith(u + "/") for u in self.unwatched):
+                dirs[:] = []
+                continue
+            dirs[:] = [d for d in dirs if d not in self.skip_dirs and not d.startswith(".") and not any(f"{abs_dir}/{d}" == u for u in self.unwatched)]
 
             if abs_dir not in new_registry: new_registry[abs_dir] = {"type": "folder", "name": current_dir.name, "child_files_count": 0, "direct_children": []}
 
@@ -139,6 +143,7 @@ class FileWatchdog:
         if file_path.suffix.lower() in self.skip_suffixes: return
         if any(part in self.skip_dirs or (part.startswith(".") and part != ".env") for part in file_path.parts): return
         abs_path = file_path.as_posix()
+        if any(abs_path == u or abs_path.startswith(u + "/") for u in self.unwatched): return
         parent_abs = file_path.parent.as_posix()
         with WORKSPACE_LOCK:
             if event_type == "deleted":
