@@ -529,7 +529,9 @@ function cmToast(msg) {
         var maxH = window.innerHeight * parseFloat((el.closest('.cm-shell')||{}).dataset?.maxIn||'40') / 100;
         el.style.height = Math.min(el.scrollHeight, maxH) + 'px';
         el.style.overflowY = el.scrollHeight > maxH ? 'auto' : 'hidden';
-        var hint = document.getElementById('cm-tok-' + el.id.replace('cm-in-',''));
+        var sid_i = el.id.replace('cm-in-','');
+        try { if (el.value) sessionStorage.setItem('cm-draft-' + sid_i, el.value); else sessionStorage.removeItem('cm-draft-' + sid_i); } catch(err) {}
+        var hint = document.getElementById('cm-tok-' + sid_i);
         if(hint) hint.textContent = '~' + Math.max(1, Math.round(el.value.length/4)) + 't';
     });
     document.addEventListener('keydown', function(e) {
@@ -555,6 +557,7 @@ function cmToast(msg) {
         var ta = document.getElementById('cm-in-' + sid);
         if (ta && !ta.value.trim()) { e.preventDefault(); return; }
         if (ta) { ta.value = ''; ta.style.height = 'auto'; }
+        try { sessionStorage.removeItem('cm-draft-' + sid); } catch(err) {}
         var hint = document.getElementById('cm-tok-' + sid); if(hint) hint.textContent = '~0t';
     });
     function scrollPinned(root) {
@@ -562,8 +565,26 @@ function cmToast(msg) {
         if (root.matches && root.matches('.cm-msgs[data-pinned="true"]')) root.scrollTop = root.scrollHeight;
         root.querySelectorAll('.cm-msgs[data-pinned="true"]').forEach(function(m){ m.scrollTop = m.scrollHeight; });
     }
-    document.body.addEventListener('htmx:afterSwap', function(evt) { scrollPinned(evt.detail.target); });
-    document.body.addEventListener('htmx:oobAfterSwap', function(evt) { scrollPinned(evt.detail.target); });
+    function restoreDrafts(root) {
+        if (!root || !root.querySelectorAll) return;
+        var list = Array.prototype.slice.call(root.querySelectorAll('textarea.cm-input[id^="cm-in-"]'));
+        if (root.matches && root.matches('textarea.cm-input[id^="cm-in-"]')) list.push(root);
+        list.forEach(function(ta) {
+            if (ta.value) return;
+            var sid_d = ta.id.replace('cm-in-', '');
+            try {
+                var saved = sessionStorage.getItem('cm-draft-' + sid_d);
+                if (saved) {
+                    ta.value = saved;
+                    var hint = document.getElementById('cm-tok-' + sid_d);
+                    if (hint) hint.textContent = '~' + Math.max(1, Math.round(saved.length / 4)) + 't';
+                }
+            } catch(err) {}
+        });
+    }
+    document.addEventListener('DOMContentLoaded', function() { restoreDrafts(document); });
+    document.body.addEventListener('htmx:afterSwap', function(evt) { scrollPinned(evt.detail.target); restoreDrafts(evt.detail.target); });
+    document.body.addEventListener('htmx:oobAfterSwap', function(evt) { scrollPinned(evt.detail.target); restoreDrafts(evt.detail.target); });
 })();
 """ + MD_CODE_MIRROR_INIT_JS
 
@@ -688,23 +709,24 @@ class ChatManager:
         return f"""<div class="row" style="flex-wrap:wrap;gap:.3rem">{"".join(one(f) for f in files)}</div>""" if files else ""
 
     def _voice_html(self, sid, voice_opts=None, mic: bool = True, speaker: bool = True, mic_on=None, speaker_on=None, mic_toggle_intent: dict = None, speaker_toggle_intent: dict = None) -> str:
-        """Separated Audio Hooks: Mic (STT - you talking) and Speaker Audio (TTS - AI/other talking). Modules attach audio pipelines via intents or default voice events."""
+        """AI-agnostic Zoom-style Chat Audio Channels:
+        - Mic (my audio in): Push-to-Talk hold (`cm-mic`) + Live Open Mic toggle (`cm-call`, directly opens browser mic via cmVoice.toggleCall AND optionally fires module hook `mic_toggle_intent`).
+        - Audio (speaker out): Speaker output toggle (`cm-tts` / `cm-hush`, directly controls browser audio AND optionally fires module hook `speaker_toggle_intent`)."""
         cfg = UI.escape(json.dumps({"sid": sid, "intent": self.audio_intent, "branch": self.branch_id, "lvl": self.nesting_level, **{k: v for k, v in (voice_opts or {}).items() if v not in (None, "")}}))
         parts = []
         if mic:
-            if mic_toggle_intent:
-                m_on = bool(mic_on)
-                mv = UI.escape(json.dumps(mic_toggle_intent))
-                parts.append(f"""<button type="button" id="cm-stt-{sid}" class="cm-qbtn cm-stt{' active' if m_on else ''}" hx-post="/im/in" hx-swap="none" hx-vals='{mv}' title="Microphone (STT - you talking): {'ON' if m_on else 'OFF'}">&#x1F3A4; {'STT' if m_on else ''}</button>""")
-            if mic_on is None or mic_on:
-                parts.append(f"""<button type="button" class="cm-qbtn cm-mic" data-cm-voice="{cfg}" onpointerdown="cmVoice.hold(this, event)" onpointerup="cmVoice.release(this)" onpointerleave="cmVoice.release(this)" onpointercancel="cmVoice.release(this)" oncontextmenu="return false" title="Hold to talk (STT)">&#x1F399;</button><button type="button" class="cm-qbtn cm-call" data-cm-voice="{cfg}" onpointerdown="cmVoice.toggleCall(this)" title="Hands-free call mode (STT)">&#x260E;</button>""")
+            # Push-to-Talk hold button (always available for quick one-off speech without leaving mic open)
+            parts.append(f"""<button type="button" class="cm-qbtn cm-mic" data-cm-voice="{cfg}" onpointerdown="cmVoice.hold(this, event)" onpointerup="cmVoice.release(this)" onpointerleave="cmVoice.release(this)" onpointercancel="cmVoice.release(this)" oncontextmenu="return false" title="Hold to talk (Push-to-Talk)">&#x1F399;</button>""")
+            # Live Mic toggle (like Zoom mic on/off: toggles browser audio capture directly + notifies module hook if attached)
+            mic_hx = f""" hx-post="/im/in" hx-swap="none" hx-vals='{UI.escape(json.dumps(mic_toggle_intent))}'""" if mic_toggle_intent else ""
+            parts.append(f"""<button type="button" id="cm-mic-btn-{sid}" class="cm-qbtn cm-call" data-cm-voice="{cfg}" onclick="cmVoice.toggleCall(this)"{mic_hx} title="Toggle live microphone (Zoom-style hands-free mic on/off)">&#x1F3A4; Mic</button>""")
         if speaker:
             if speaker_toggle_intent:
                 s_on = bool(speaker_on)
                 sv = UI.escape(json.dumps(speaker_toggle_intent))
-                parts.append(f"""<button type="button" id="cm-tts-{sid}" class="cm-qbtn cm-tts{' active' if s_on else ''}" hx-post="/im/in" hx-swap="none" hx-vals='{sv}' onclick="cmVoice.setMuted('{sid}', {'true' if s_on else 'false'})" title="Speaker Audio (TTS - AI talking): {'ON' if s_on else 'OFF'}">{'&#x1F50A; TTS' if s_on else '&#x1F507;'}</button>""")
+                parts.append(f"""<button type="button" id="cm-spk-btn-{sid}" class="cm-qbtn cm-tts{' active' if s_on else ''}" hx-post="/im/in" hx-swap="none" hx-vals='{sv}' onclick="cmVoice.setMuted('{sid}', {'true' if s_on else 'false'})" title="Toggle speaker audio out: {'ON' if s_on else 'OFF'}">{'&#x1F50A; Audio' if s_on else '&#x1F507; Audio'}</button>""")
             else:
-                parts.append(f"""<button type="button" class="cm-qbtn cm-hush" data-cm-sid="{sid}" onpointerdown="cmVoice.hush(this, event)" title="Speaker Audio (TTS): mute/unmute spoken replies">&#x1F50A;</button>""")
+                parts.append(f"""<button type="button" class="cm-qbtn cm-hush" data-cm-sid="{sid}" onpointerdown="cmVoice.hush(this, event)" title="Toggle speaker audio out">&#x1F50A; Audio</button>""")
         if mic or speaker:
             parts.append(f"""<span class="cm-vad" id="cm-vad-{sid}"></span>""")
         return "".join(parts)
