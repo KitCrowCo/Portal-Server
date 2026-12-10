@@ -175,22 +175,33 @@ class UI:
         if kwargs.get("resizable", False):
             if side in ("left", "right"):
                 delta_expr = "ev.clientX - startX" if side == "left" else "startX - ev.clientX"
-                td_expr = "t.clientX - startX" if side == "left" else "startX - t.clientX"
+                td_expr = "tc.clientX - startX" if side == "left" else "startX - tc.clientX"
                 coord_start, td_coord = "var startX=e.clientX, startY=e.clientY;", "var startX=t.clientX, startY=0;"
+                h_style, h_cur, max_dim = "width:0.6rem; height:100%;", "ew-resize", "((shell&&shell.clientWidth)||window.innerWidth)"
             else:
                 delta_expr = "ev.clientY - startY" if side == "top" else "startY - ev.clientY"
-                td_expr = "t.clientY - startY" if side == "top" else "startY - t.clientY"
+                td_expr = "tc.clientY - startY" if side == "top" else "startY - tc.clientY"
                 coord_start, td_coord = "var startX=0, startY=e.clientY;", "var startX=0, startY=t.clientY;"
-            resize_handle = f"""<div style="position:absolute; {op_side}:0; width:0.6rem; height:100%; cursor:ew-resize; z-index:{Z_BASE + Z_side_stack}; background:transparent;"
-                     onmousedown="(function(e){{e.preventDefault();var bar=document.getElementById('{bar_id}');var btn=document.getElementById('btn-{bar_id}');var shell=bar.closest('[data-shell]');var startSize=bar.getBoundingClientRect().{side_size[side]};{coord_start}function onMove(ev){{var delta={delta_expr};var newSize=Math.max(80,Math.min(startSize+delta,window.innerWidth*{max_size}/100));bar.style.{side_size[side]}=newSize+'px';bar.dataset.size=newSize+'px';shell&&shell.style.setProperty('--{side}-size',newSize+'px');if(btn)btn.style['{side}']=(newSize+8)+'px';}}function onUp(){{document.removeEventListener('mousemove',onMove);document.removeEventListener('mouseup',onUp);}}document.addEventListener('mousemove',onMove);document.addEventListener('mouseup',onUp);}})(event)"
-                     ontouchstart="(function(e){{var t=e.touches[0];var bar=document.getElementById('{bar_id}');var btn=document.getElementById('btn-{bar_id}');var shell=bar.closest('[data-shell]');var startSize=bar.getBoundingClientRect().{side_size[side]};{td_coord}function onMove(ev){{ev.preventDefault();var tc=ev.touches[0];var delta={td_expr};var newSize=Math.max(80,Math.min(startSize+delta,window.innerWidth*{max_size}/100));bar.style.{side_size[side]}=newSize+'px';bar.dataset.size=newSize+'px';shell&&shell.style.setProperty('--{side}-size',newSize+'px');if(btn)btn.style['{side}']=(newSize+1)+'px';}}function onEnd(){{document.removeEventListener('touchmove',onMove);document.removeEventListener('touchend',onEnd);}}document.addEventListener('touchmove',onMove,{{passive:false}});document.addEventListener('touchend',onEnd);e.preventDefault();}})(event)">
-                    <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); {side_size[side]}:0.5rem; {side_size[ortho_side]}:2rem; background:var(--border); border-radius:0.2rem; pointer-events:none;"></div></div>"""
+                h_style, h_cur, max_dim = "height:0.6rem; width:100%; left:0;", "ns-resize", "((shell&&shell.clientHeight)||window.innerHeight)"
+            resize_handle = f"""<div style="position:absolute; {op_side}:0; {h_style} cursor:{h_cur}; z-index:{Z_BASE + Z_side_stack}; background:transparent;"
+                     onmousedown="(function(e){{e.preventDefault();var bar=document.getElementById('{bar_id}');var btn=document.getElementById('btn-{bar_id}');var shell=bar.closest('[data-shell]');var startSize=bar.getBoundingClientRect().{side_size[side]};{coord_start}function onMove(ev){{var delta={delta_expr};var newSize=Math.max(80,Math.min(startSize+delta,{max_dim}*{max_size}/100));bar.style.{side_size[side]}=newSize+'px';bar.dataset.size=newSize+'px';shell&&shell.style.setProperty('--{side}-size',newSize+'px');if(btn)btn.style['{side}']=(newSize+8)+'px';}}function onUp(){{document.removeEventListener('mousemove',onMove);document.removeEventListener('mouseup',onUp);}}document.addEventListener('mousemove',onMove);document.addEventListener('mouseup',onUp);}})(event)"
+                     ontouchstart="(function(e){{var t=e.touches[0];var bar=document.getElementById('{bar_id}');var btn=document.getElementById('btn-{bar_id}');var shell=bar.closest('[data-shell]');var startSize=bar.getBoundingClientRect().{side_size[side]};{td_coord}function onMove(ev){{ev.preventDefault();var tc=ev.touches[0];var delta={td_expr};var newSize=Math.max(80,Math.min(startSize+delta,{max_dim}*{max_size}/100));bar.style.{side_size[side]}=newSize+'px';bar.dataset.size=newSize+'px';shell&&shell.style.setProperty('--{side}-size',newSize+'px');if(btn)btn.style['{side}']=(newSize+1)+'px';}}function onEnd(){{document.removeEventListener('touchmove',onMove);document.removeEventListener('touchend',onEnd);}}document.addEventListener('touchmove',onMove,{{passive:false}});document.addEventListener('touchend',onEnd);e.preventDefault();}})(event)">
+                    <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); {side_size[side]}:0.45rem; {side_size[ortho_side]}:2rem; background:var(--border); border-radius:0.2rem; pointer-events:none;"></div></div>"""
         else:
             resize_handle = ""
         im_scope, im_role = kwargs.get("im_scope", ""), kwargs.get("im_role", "")
         im_attrs = f"""data-im-scope="{im_scope}" data-im-role="{im_role}" """ if im_scope or im_role else ""
         grid_area = "1 / 1 / -1 / -1" if overlay else side
         return f"""{recall_btn}<aside id="{bar_id}" class="toolbar {mode} toolbar-{side} {"active" if start_open else ""}" data-side="{side}" data-size="{size}" data-mode="{mode}" data-nesting="{nesting_level}" data-close-on-select="{str(kwargs.get("close_on_select", False)).lower()}" data-phone-closed="{str(kwargs.get("phone_closed", False)).lower()}" data-phone-full="{str(bool(kwargs.get("phone_full", False))).lower()}" {im_attrs} style="{responsive_size} {mode_style} border-{op_side}: var(--border-thick, 0.1rem) solid var(--border); z-index:{Z_BASE + Z_side_stack}; grid-area:{grid_area};"><div class="toolbar-internal">{content}</div>{resize_handle}</aside>"""
+
+
+    @staticmethod
+    def frame(content: str = "", toolbars: dict = None, nesting_level: int = 2, shell_id: str = "", content_id: str = "", extra_style: str = "") -> str:
+        """Matryoshka nested sub-frame (Level 2+): owns ONLY its own scoped top/bottom/left/right toolbars so switching views or tabs never leaks sidebars across levels."""
+        sid = shell_id or f"frame-{secrets.token_hex(3)}"
+        cid = content_id or f"content-{sid}"
+        bars_html = "".join(str(v) for v in (toolbars or {}).values() if v)
+        return f"""<div class="app-shell" data-shell="{int(nesting_level)}" data-im-scope="{UI.escape(sid)}" style="height:100%;width:100%;min-height:0;position:relative;flex:1;{extra_style}">{bars_html}<div id="{UI.escape(cid)}" class="content" style="display:flex;flex-direction:column;min-height:0;overflow:hidden">{content}</div></div>"""
 
     # --- Tab Bar & Tabs ---
 

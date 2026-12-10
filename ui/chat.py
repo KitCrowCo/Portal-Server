@@ -480,7 +480,8 @@ window.cmVoice = window.cmVoice || (function(){
         try { await mic(); } catch (e) { fail(e, c.sid); S = null; btn.classList.remove('active'); return; }
         if (M.cal > 0) show('stay quiet a moment - measuring the room');
     }
-    return {hold: hold, release: release, toggleCall: toggleCall, hush: hush};
+    function setMuted(sid, muted){ if (muted) { MUTE[sid] = 1; silence(sid); } else { delete MUTE[sid]; } try { localStorage.setItem('cmVoiceMute', JSON.stringify(MUTE)); } catch (e) {} mark(sid); }
+    return {hold: hold, release: release, toggleCall: toggleCall, hush: hush, setMuted: setMuted};
 })();
 """
 
@@ -620,12 +621,12 @@ class ChatManager:
     @property
     def CSS(self): return CHAT_CSS + CHAT_VOICE_CSS + f""".cm-me .cm-bubble{{background:var(--rp-bubble-me-bg, {self.bubble_me_bg});border-color:var(--rp-bubble-me-border, {self.bubble_me_border});}}.cm-other .cm-bubble{{background:var(--rp-bubble-other-bg, {self.bubble_other_bg});border-color:var(--rp-bubble-other-border, {self.bubble_other_border});}}"""
 
-    def shell(self, sid, messages=None, user=None, header_html="", extra_footer="", sprites=None, viewer_name="", room_owner="", is_working=False, partial_content="", partial_thinking="", owns_conversation=False, stop_intent=None, voice_opts=None, think=None, think_toggle=None, stop_enabled=None, voice=None, show_model=None, show_working=True):
+    def shell(self, sid, messages=None, user=None, header_html="", extra_footer="", sprites=None, viewer_name="", room_owner="", is_working=False, partial_content="", partial_thinking="", owns_conversation=False, stop_intent=None, voice_opts=None, think=None, think_toggle=None, stop_enabled=None, voice=None, mic=None, speaker=None, mic_on=None, speaker_on=None, mic_toggle_intent=None, speaker_toggle_intent=None, show_model=None, show_working=True):
         style_cls, no_in_cls = f"cm-s-{self.view_style}", "" if self.input_enabled else " cm-no-input"
         vname = viewer_name or (user.username if user else "")
         msgs_html = self.render_messages(messages, vname, user, sprites, room_owner, owns_conversation, show_model=show_model) if messages is not None else '<div class="cm-empty">No messages yet.</div>'
         hdr = f"""<div class="cm-header">{header_html}</div>""" if header_html else ""
-        footer = self._footer_html(sid, extra_footer, voice_opts, think, think_toggle=think_toggle, voice=voice) if self.input_enabled or extra_footer else ""
+        footer = self._footer_html(sid, extra_footer, voice_opts, think, think_toggle=think_toggle, voice=voice, mic=mic, speaker=speaker, mic_on=mic_on, speaker_on=speaker_on, mic_toggle_intent=mic_toggle_intent, speaker_toggle_intent=speaker_toggle_intent) if self.input_enabled or extra_footer else ""
         eff_stop = self.stop_enabled if stop_enabled is None else bool(stop_enabled)
         work_html = self.working_html(sid, stop_intent if eff_stop else None).replace(' hx-swap-oob="outerHTML"', '') if (is_working and show_working) else f"""<div id="cm-work-{sid}" class="cm-working"></div>"""
         eff_pt = partial_thinking if self.show_thinking_stream else ""
@@ -686,21 +687,41 @@ class ChatManager:
             return f"""<a href="{UI.escape(f.get("full") or f["url"])}" target="_blank" rel="noopener" title="{UI.escape(f["name"])}">{inner}</a>"""
         return f"""<div class="row" style="flex-wrap:wrap;gap:.3rem">{"".join(one(f) for f in files)}</div>""" if files else ""
 
-    def _voice_html(self, sid, voice_opts=None) -> str:
+    def _voice_html(self, sid, voice_opts=None, mic: bool = True, speaker: bool = True, mic_on=None, speaker_on=None, mic_toggle_intent: dict = None, speaker_toggle_intent: dict = None) -> str:
+        """Separated Audio Hooks: Mic (STT - you talking) and Speaker Audio (TTS - AI/other talking). Modules attach audio pipelines via intents or default voice events."""
         cfg = UI.escape(json.dumps({"sid": sid, "intent": self.audio_intent, "branch": self.branch_id, "lvl": self.nesting_level, **{k: v for k, v in (voice_opts or {}).items() if v not in (None, "")}}))
-        return f"""<button type="button" class="cm-qbtn cm-mic" data-cm-voice="{cfg}" onpointerdown="cmVoice.hold(this, event)" onpointerup="cmVoice.release(this)" onpointerleave="cmVoice.release(this)" onpointercancel="cmVoice.release(this)" oncontextmenu="return false" title="Hold to talk">&#x1F3A4;</button><button type="button" class="cm-qbtn cm-call" data-cm-voice="{cfg}" onpointerdown="cmVoice.toggleCall(this)" title="Call mode: talk hands-free; speaking over a reply interrupts it">&#x260E;</button><button type="button" class="cm-qbtn cm-hush" data-cm-sid="{sid}" onpointerdown="cmVoice.hush(this, event)" title="Stop speaking now and mute replies (the reply is still written); tap again to hear replies">&#x1F50A;</button><span class="cm-vad" id="cm-vad-{sid}"></span>"""
+        parts = []
+        if mic:
+            if mic_toggle_intent:
+                m_on = bool(mic_on)
+                mv = UI.escape(json.dumps(mic_toggle_intent))
+                parts.append(f"""<button type="button" id="cm-stt-{sid}" class="cm-qbtn cm-stt{' active' if m_on else ''}" hx-post="/im/in" hx-swap="none" hx-vals='{mv}' title="Microphone (STT - you talking): {'ON' if m_on else 'OFF'}">&#x1F3A4; {'STT' if m_on else ''}</button>""")
+            if mic_on is None or mic_on:
+                parts.append(f"""<button type="button" class="cm-qbtn cm-mic" data-cm-voice="{cfg}" onpointerdown="cmVoice.hold(this, event)" onpointerup="cmVoice.release(this)" onpointerleave="cmVoice.release(this)" onpointercancel="cmVoice.release(this)" oncontextmenu="return false" title="Hold to talk (STT)">&#x1F399;</button><button type="button" class="cm-qbtn cm-call" data-cm-voice="{cfg}" onpointerdown="cmVoice.toggleCall(this)" title="Hands-free call mode (STT)">&#x260E;</button>""")
+        if speaker:
+            if speaker_toggle_intent:
+                s_on = bool(speaker_on)
+                sv = UI.escape(json.dumps(speaker_toggle_intent))
+                parts.append(f"""<button type="button" id="cm-tts-{sid}" class="cm-qbtn cm-tts{' active' if s_on else ''}" hx-post="/im/in" hx-swap="none" hx-vals='{sv}' onclick="cmVoice.setMuted('{sid}', {'true' if s_on else 'false'})" title="Speaker Audio (TTS - AI talking): {'ON' if s_on else 'OFF'}">{'&#x1F50A; TTS' if s_on else '&#x1F507;'}</button>""")
+            else:
+                parts.append(f"""<button type="button" class="cm-qbtn cm-hush" data-cm-sid="{sid}" onpointerdown="cmVoice.hush(this, event)" title="Speaker Audio (TTS): mute/unmute spoken replies">&#x1F50A;</button>""")
+        if mic or speaker:
+            parts.append(f"""<span class="cm-vad" id="cm-vad-{sid}"></span>""")
+        return "".join(parts)
 
-    def _footer_html(self, sid, extra_footer="", voice_opts=None, think=None, think_toggle=None, voice=None):
+    def _footer_html(self, sid, extra_footer="", voice_opts=None, think=None, think_toggle=None, voice=None, mic=None, speaker=None, mic_on=None, speaker_on=None, mic_toggle_intent=None, speaker_toggle_intent=None):
         opts = []
         eff_think = self.think_toggle if think_toggle is None else bool(think_toggle)
         eff_voice = self.voice if voice is None else bool(voice)
+        eff_mic = eff_voice if mic is None else bool(mic)
+        eff_spk = eff_voice if speaker is None else bool(speaker)
         if self.stream_toggle: opts.append('<label class="cm-opt-lbl"><input type="checkbox" name="stream" value="1" checked> Stream</label>')
         if eff_think: opts.append(f"""<label class="cm-opt-lbl" title="Let the model reason before it answers">{'<input type="hidden" name="think" value="0">' if think is not None else ""}<input type="checkbox" name="think" value="1"{" checked" if think else ""}> Think</label>""")
         opts.append('<label class="cm-opt-lbl"><input type="checkbox" name="render_md" value="1" checked> Fmt</label>')
         if self.pin_enabled: opts.append(f"""<button type="button" class="cm-qbtn cm-pin-on" data-cm-pin="{sid}" title="Pin to bottom">&#x25BC;</button>""")
         opts.append(f"""<button type="button" class="cm-qbtn" onclick="var t=document.getElementById('cm-in-{sid}');if(t)cmCopyText(t.value)" title="Copy input">&#x2398;</button>""")
         if self.show_export: opts.append(f"""<button type="button" class="cm-qbtn" onclick="cmCopyConversation('{sid}')" title="Copy conversation">&#x1F4E5;</button>""")
-        if eff_voice: opts.append(self._voice_html(sid, voice_opts))
+        if eff_mic or eff_spk: opts.append(self._voice_html(sid, voice_opts, mic=eff_mic, speaker=eff_spk, mic_on=mic_on, speaker_on=speaker_on, mic_toggle_intent=mic_toggle_intent, speaker_toggle_intent=speaker_toggle_intent))
         if extra_footer: opts.append(extra_footer)
         return f"""<div class="cm-footer"><form class="cm-form" data-cm-sid="{sid}" hx-post="/im/in" hx-include="this" hx-swap="none"><input type="hidden" name="type" value="{self.intent_name}"><input type="hidden" name="branch" value="{self.branch_id}"><input type="hidden" name="lvl" value="{self.nesting_level}"><input type="hidden" name="cid" value="{sid}"><input type="hidden" name="module_intent" value="{self.namespace}"><textarea id="cm-in-{sid}" name="content" class="cm-input" placeholder="{UI.escape(self.placeholder)}" spellcheck="true"></textarea><div class="cm-opts-row">{"".join(opts)}<span class="cm-tok-hint" id="cm-tok-{sid}">~0t</span><button type="submit" class="cm-send">Send</button></div></form></div>"""
 

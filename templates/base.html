@@ -151,27 +151,29 @@
                 htmx.config.allowScriptTags = true;
 
                 function repositionRecallBtns() {
-                    var bySide = {left: [], right: [], top: [], bottom: []};
+                    // Matryoshka-scoped recall positioning: each [data-shell] positions ONLY its own direct toolbars relative to itself!
                     document.querySelectorAll('[data-shell]').forEach(function(shell) {
+                        var bySide = {left: [], right: [], top: [], bottom: []};
                         Array.from(shell.children).forEach(function(child) {
                             if (!child.classList || !child.classList.contains('toolbar-recall-btn')) return;
                             var bar = document.getElementById(child.id.slice(4));
                             if (!bar) return;
                             bySide[bar.dataset.side || 'left'].push({btn: child, bar: bar});
                         });
-                    });
-                    Object.entries(bySide).forEach(function([side, items]) {
-                        items.forEach(function(item, idx) {
-                            var isOpen = item.bar.classList.contains('active');
-                            var isPhoneFull = item.bar.dataset.phoneFull === 'true' && matchMedia('(max-width: 46rem)').matches;
-                            var size = isPhoneFull ? '100vw' : (item.bar.dataset.size || '18rem');
-                            var viewMax = (side === 'top' || side === 'bottom') ? '100vh' : '100vw';
-                            var clamped = 'min(' + size + ', calc(' + viewMax + ' - 2rem))';
-                            var off = 'calc(0.2rem + ' + (idx * 2.5) + 'rem)';
-                            if (side === 'left')   { item.btn.style.top = off;    item.btn.style.left   = isOpen ? clamped : '0'; }
-                            if (side === 'right')  { item.btn.style.bottom = off; item.btn.style.right  = isOpen ? clamped : '0'; }
-                            if (side === 'top')    { item.btn.style.right = off;  item.btn.style.top    = isOpen ? clamped : '0'; }
-                            if (side === 'bottom') { item.btn.style.left = off;   item.btn.style.bottom = isOpen ? clamped : '0'; }
+                        var lvl = parseInt(shell.dataset.shell || '0', 10);
+                        Object.entries(bySide).forEach(function([side, items]) {
+                            items.forEach(function(item, idx) {
+                                var isOpen = item.bar.classList.contains('active');
+                                var isPhoneFull = item.bar.dataset.phoneFull === 'true' && matchMedia('(max-width: 46rem)').matches;
+                                var size = isPhoneFull ? '100%' : (item.bar.dataset.size || '18rem');
+                                var clamped = 'min(' + size + ', calc(100% - 2.2rem))';
+                                var baseOff = (lvl >= 2 && (side === 'left' || side === 'right')) ? 2.6 : 0.2;
+                                var off = 'calc(' + baseOff + 'rem + ' + (idx * 2.4) + 'rem)';
+                                if (side === 'left')   { item.btn.style.top = off;    item.btn.style.left   = isOpen ? clamped : '0'; }
+                                if (side === 'right')  { item.btn.style.bottom = off; item.btn.style.right  = isOpen ? clamped : '0'; }
+                                if (side === 'top')    { item.btn.style.right = off;  item.btn.style.top    = isOpen ? clamped : '0'; }
+                                if (side === 'bottom') { item.btn.style.left = off;   item.btn.style.bottom = isOpen ? clamped : '0'; }
+                            });
                         });
                     });
                 }
@@ -196,11 +198,17 @@
                 }
 
                 function closeToolbar(bar) { var b = document.getElementById('btn-' + bar.id); if (b && bar.classList.contains('active')) b.click(); }
-                function UI_toggleToolbar(id) {
+                function UI_toggleToolbar(id, force) {
+                    var bar = document.getElementById(id);
+                    if (!bar) return;
+                    var isOpen = bar.classList.contains('active');
+                    if (typeof force === 'boolean' && isOpen === force) return;
                     var b = document.getElementById('btn-' + id);
                     if (b) { b.click(); return; }
-                    var bar = document.getElementById(id);
-                    if (bar) toggleToolbar(id, bar.dataset.side || 'right', bar.dataset.size || '18rem', bar.dataset.mode || 'shrink', '&#x25B6;', '&#x25C0;');
+                    var s = bar.dataset.side || 'right';
+                    var ao = {left:'&#x25C0;', right:'&#x25B6;', top:'&#x25B2;', bottom:'&#x25BC;'}[s] || '&#x25B6;';
+                    var ac = {left:'&#x25B6;', right:'&#x25C0;', top:'&#x25BC;', bottom:'&#x25B2;'}[s] || '&#x25C0;';
+                    toggleToolbar(id, s, bar.dataset.size || '18rem', bar.dataset.mode || 'shrink', ao, ac);
                 }
                 htmx.onLoad(function (elt) { if (matchMedia('(max-width: 46rem)').matches && elt.querySelectorAll) elt.querySelectorAll('.toolbar.active[data-phone-closed="true"]').forEach(closeToolbar); });
                 document.addEventListener('pointerup', function (e) {
@@ -229,6 +237,7 @@
                 updateLayout();
                 repositionRecallBtns();
                 document.addEventListener('htmx:afterSwap', function() { repositionRecallBtns(); updateLayout(); });
+                document.addEventListener('htmx:oobAfterSwap', function() { repositionRecallBtns(); updateLayout(); });
 
                 (function(){
                     var proto = location.protocol === 'https:' ? 'wss' : 'ws';
