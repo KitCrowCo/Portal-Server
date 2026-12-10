@@ -151,7 +151,8 @@
                 htmx.config.allowScriptTags = true;
 
                 function repositionRecallBtns() {
-                    // Matryoshka-scoped recall positioning: each [data-shell] positions ONLY its own direct toolbars relative to itself!
+                    // Matryoshka-scoped positioning with global edge-slot incrementing so nested shells' arrows NEVER overlap (e.g. Bottom Drawer vs Interface Bridge)!
+                    var globalIdx = {left: 0, right: 0, top: 0, bottom: 0};
                     document.querySelectorAll('[data-shell]').forEach(function(shell) {
                         var bySide = {left: [], right: [], top: [], bottom: []};
                         Array.from(shell.children).forEach(function(child) {
@@ -160,15 +161,14 @@
                             if (!bar) return;
                             bySide[bar.dataset.side || 'left'].push({btn: child, bar: bar});
                         });
-                        var lvl = parseInt(shell.dataset.shell || '0', 10);
                         Object.entries(bySide).forEach(function([side, items]) {
-                            items.forEach(function(item, idx) {
+                            items.forEach(function(item) {
+                                var slot = globalIdx[side]++;
                                 var isOpen = item.bar.classList.contains('active');
                                 var isPhoneFull = item.bar.dataset.phoneFull === 'true' && matchMedia('(max-width: 46rem)').matches;
                                 var size = isPhoneFull ? '100%' : (item.bar.dataset.size || '18rem');
                                 var clamped = 'min(' + size + ', calc(100% - 2.2rem))';
-                                var baseOff = (lvl >= 2 && (side === 'left' || side === 'right')) ? 2.6 : 0.2;
-                                var off = 'calc(' + baseOff + 'rem + ' + (idx * 2.4) + 'rem)';
+                                var off = 'calc(0.2rem + ' + (slot * 2.6) + 'rem)';
                                 if (side === 'left')   { item.btn.style.top = off;    item.btn.style.left   = isOpen ? clamped : '0'; }
                                 if (side === 'right')  { item.btn.style.bottom = off; item.btn.style.right  = isOpen ? clamped : '0'; }
                                 if (side === 'top')    { item.btn.style.right = off;  item.btn.style.top    = isOpen ? clamped : '0'; }
