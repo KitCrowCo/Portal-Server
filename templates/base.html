@@ -243,7 +243,11 @@
                     var proto = location.protocol === 'https:' ? 'wss' : 'ws';
                     var _reconnectDelay = 1000;
                     function _connectWS() {
+                        if (window._portalWS && window._portalWS.readyState < 2) {
+                            try { window._portalWS.close(1000, 'reconnect'); } catch(e) {}
+                        }
                         var socket = new WebSocket(proto + '://' + location.host + '/ws');
+                        window._portalWS = socket;
                         IB.attachWS(socket);
                         socket.addEventListener('close', function(e) {
                             if ([1006, 1012, 1013].indexOf(e.code) >= 0 || e.code === 1001) {

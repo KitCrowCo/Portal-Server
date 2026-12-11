@@ -220,6 +220,7 @@ CHAT_VOICE_CSS = """
 .cm-audio{display:block;width:100%;max-width:22rem;height:2rem;margin-top:.3rem;}
 .cm-mic,.cm-call,.cm-hush{touch-action:none;user-select:none;-webkit-user-select:none;}
 .cm-mic.active,.cm-call.active,.cm-hush.active{background:var(--accent);color:var(--bg);}
+.cm-mic-off{opacity:.68;border-style:dashed;}
 .cm-vad{font-size:.65rem;color:var(--text_muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:12rem;}
 .cm-cap{flex-shrink:0;max-height:7.5rem;overflow-y:auto;padding:.25rem .6rem;border-top:var(--border-thick) solid var(--border);font-size:.84rem;line-height:1.5;}
 .cm-cap:empty{display:none;}
@@ -258,9 +259,11 @@ window.cmVoice = window.cmVoice || (function(){
             var gone = q ? q.gone : {};
             if (gone[d.turn]) return;
             if (q) { gone[q.turn] = 1; drop(q); }
-            q = AQ[d.sid] = {sid: d.sid, turn: d.turn, next: 0, parts: {}, cur: null, dropped: false, spoken: false, gone: gone};
+            q = AQ[d.sid] = {sid: d.sid, turn: d.turn, next: 0, parts: {}, seen: {}, cur: null, dropped: false, spoken: false, gone: gone};
         }
         if (q.dropped || d.last || MUTE[d.sid]) return;
+        if (q.seen[d.seq]) return;
+        q.seen[d.seq] = 1;
         q.spoken = true; q.parts[d.seq] = d; playNext(d.sid);
     });
     document.addEventListener('cm-voice-say', function(e){ var d = e.detail || {}; show(d.text || '', d.sid); });
@@ -472,12 +475,21 @@ window.cmVoice = window.cmVoice || (function(){
         if (M) send(S.rec);
         S = null; close();
     }
+    function _setMicBtn(btn, on){
+        if (!btn) return;
+        btn.classList.toggle('active', !!on);
+        btn.classList.toggle('cm-mic-off', !on);
+        if (btn.id && btn.id.indexOf('cm-mic-btn-') === 0) {
+            btn.innerHTML = on ? '&#x1F3A4; Mic: On' : '&#x1F507; Mic: Off';
+            btn.title = on ? 'Live microphone is ON (click to turn off)' : 'Live microphone is OFF (click to turn on)';
+        }
+    }
     async function toggleCall(btn){
         var c = JSON.parse(btn.dataset.cmVoice);
-        if (S && S.mode === 'call') { resume(S.paused); S = null; btn.classList.remove('active'); close(); show('', c.sid); return; }
+        if (S && S.mode === 'call') { resume(S.paused); var oldBtn = S.btn; S = null; _setMicBtn(oldBtn, false); _setMicBtn(btn, false); close(); show('', c.sid); return; }
         if (S) return;
-        S = {cfg: c, btn: btn, mode: 'call', state: 'listening', rec: [], pre: [], above: 0, vrun: 0, below: 0, voiced: 0, paused: []}; btn.classList.add('active'); show('opening mic', c.sid);
-        try { await mic(); } catch (e) { fail(e, c.sid); S = null; btn.classList.remove('active'); return; }
+        S = {cfg: c, btn: btn, mode: 'call', state: 'listening', rec: [], pre: [], above: 0, vrun: 0, below: 0, voiced: 0, paused: []}; _setMicBtn(btn, true); show('opening mic', c.sid);
+        try { await mic(); } catch (e) { fail(e, c.sid); S = null; _setMicBtn(btn, false); return; }
         if (M.cal > 0) show('stay quiet a moment - measuring the room');
     }
     function setMuted(sid, muted){ if (muted) { MUTE[sid] = 1; silence(sid); } else { delete MUTE[sid]; } try { localStorage.setItem('cmVoiceMute', JSON.stringify(MUTE)); } catch (e) {} mark(sid); }
@@ -719,7 +731,7 @@ class ChatManager:
             parts.append(f"""<button type="button" class="cm-qbtn cm-mic" data-cm-voice="{cfg}" onpointerdown="cmVoice.hold(this, event)" onpointerup="cmVoice.release(this)" onpointerleave="cmVoice.release(this)" onpointercancel="cmVoice.release(this)" oncontextmenu="return false" title="Hold to talk (Push-to-Talk)">&#x1F399;</button>""")
             # Live Mic toggle (like Zoom mic on/off: toggles browser audio capture directly + notifies module hook if attached)
             mic_hx = f""" hx-post="/im/in" hx-swap="none" hx-vals='{UI.escape(json.dumps(mic_toggle_intent))}'""" if mic_toggle_intent else ""
-            parts.append(f"""<button type="button" id="cm-mic-btn-{sid}" class="cm-qbtn cm-call" data-cm-voice="{cfg}" onclick="cmVoice.toggleCall(this)"{mic_hx} title="Toggle live microphone (Zoom-style hands-free mic on/off)">&#x1F3A4; Mic</button>""")
+            parts.append(f"""<button type="button" id="cm-mic-btn-{sid}" class="cm-qbtn cm-call cm-mic-off" data-cm-voice="{cfg}" onclick="cmVoice.toggleCall(this)"{mic_hx} title="Live microphone is OFF (click to turn on)">&#x1F507; Mic: Off</button>""")
         if speaker:
             if speaker_toggle_intent:
                 s_on = bool(speaker_on)
